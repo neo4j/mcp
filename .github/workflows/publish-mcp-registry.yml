@@ -100,9 +100,10 @@ jobs:
             --certificate-identity-regexp '^https://github\.com/modelcontextprotocol/registry/\.github/workflows/release\.yml@refs/tags/v.+$' \
             --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
           tar xzf pub.tgz mcp-publisher
+          EXPECTED=${BASE##*/v}
           VERSION=$(./mcp-publisher --version 2>/dev/null || true)
-          echo "$VERSION" | grep -q '1\.8\.21' \
-            || { echo "mcp-publisher reported '$VERSION', expected 1.8.21" >&2; exit 1; }
+          echo "$VERSION" | grep -qF "$EXPECTED" \
+            || { echo "mcp-publisher reported '$VERSION', expected $EXPECTED" >&2; exit 1; }
           echo "mcp-publisher $VERSION"
 
       - name: Validate, authenticate, publish
