@@ -88,10 +88,11 @@ jobs:
         if: steps.exists.outputs.skip == 'false'
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2 (Renovate keeps this current)
 
-      - name: Install mcp-publisher (latest, signature-verified)
+      - name: Install mcp-publisher (pinned, signature-verified)
         if: steps.exists.outputs.skip == 'false'
         run: |
-          BASE="https://github.com/modelcontextprotocol/registry/releases/latest/download"
+          # The version below is managed by Renovate (customManagers in renovate.json).
+          BASE="https://github.com/modelcontextprotocol/registry/releases/download/v1.8.21"
           curl -sfL -o pub.tgz               "$BASE/mcp-publisher_linux_amd64.tar.gz"
           curl -sfL -o pub.tgz.sigstore.json "$BASE/mcp-publisher_linux_amd64.tar.gz.sigstore.json"
           cosign verify-blob pub.tgz \
@@ -99,7 +100,10 @@ jobs:
             --certificate-identity-regexp '^https://github\.com/modelcontextprotocol/registry/\.github/workflows/release\.yml@refs/tags/v.+$' \
             --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
           tar xzf pub.tgz mcp-publisher
-          ./mcp-publisher --version || true
+          VERSION=$(./mcp-publisher --version 2>/dev/null || true)
+          echo "$VERSION" | grep -q '1\.8\.21' \
+            || { echo "mcp-publisher reported '$VERSION', expected 1.8.21" >&2; exit 1; }
+          echo "mcp-publisher $VERSION"
 
       - name: Validate, authenticate, publish
         if: steps.exists.outputs.skip == 'false'

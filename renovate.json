@@ -13,6 +13,15 @@
     },
     "separateMajorMinor": true,
     "minimumReleaseAge": "3 days",
+    "customManagers": [
+        {
+            "customType": "regex",
+            "fileMatch": ["\\.github/workflows/publish-mcp-registry\\.yml$"],
+            "matchStrings": ["releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+            "datasource": "github-releases",
+            "depName": "modelcontextprotocol/registry"
+        }
+    ],
     "packageRules": [
         {
             "matchUpdateTypes": ["major"],
