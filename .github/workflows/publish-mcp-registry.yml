@@ -25,7 +25,7 @@ jobs:
         id: changie
         uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3
         with:
-          version: latest
+          version: v1.26.0 # renovate: changie
           args: latest
 
       - name: Resolve version

@@ -20,6 +20,20 @@
             "matchStrings": ["releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
             "datasource": "github-releases",
             "depName": "modelcontextprotocol/registry"
+        },
+        {
+            "customType": "regex",
+            "fileMatch": ["\\.github/workflows/[^/]+\\.yml$"],
+            "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+) # renovate: changie"],
+            "datasource": "github-releases",
+            "depName": "miniscruff/changie"
+        },
+        {
+            "customType": "regex",
+            "fileMatch": ["\\.github/workflows/[^/]+\\.yml$"],
+            "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+) # renovate: golangci-lint"],
+            "datasource": "github-releases",
+            "depName": "golangci/golangci-lint"
         }
     ],
     "packageRules": [
