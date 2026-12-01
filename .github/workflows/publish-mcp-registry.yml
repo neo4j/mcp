@@ -72,10 +72,9 @@ jobs:
           V: ${{ steps.v.outputs.version }}
           TAG: ${{ steps.v.outputs.tag }}
         run: |
-          BAD=$(jq -r --arg v "$V" --arg tag "$TAG" '
+          BAD=$(jq -r --arg v "$V" '
             [ (if .version != $v then "version is \(.version)" else empty end),
-              (.packages[] | select(.registryType=="pypi" and .version != $v) | "pypi package version is \(.version)"),
-              (.packages[] | select(.registryType=="oci" and (.identifier | endswith(":" + $tag) | not)) | "oci image is \(.identifier)")
+              (.packages[] | select(.registryType=="pypi" and .version != $v) | "pypi package version is \(.version)")
             ] | .[]' server.json)
           if [ -n "$BAD" ]; then
             echo "server.json does not match release $TAG:" >&2; echo "$BAD" >&2

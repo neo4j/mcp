@@ -10,11 +10,13 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
-// envVarPattern matches every NEO4J_MCP_ environment variable name referenced in config.go,
-// however it is read (GetEnv, GetEnvWithDefault, os.LookupEnv, or error messages).
+// envVarPattern matches every NEO4J_MCP_ environment variable name referenced in the
+// package's non-test sources, however it is read (GetEnv, GetEnvWithDefault,
+// os.LookupEnv, or error messages).
 var envVarPattern = regexp.MustCompile(`NEO4J_MCP_[A-Z0-9_]+`)
 
 // envVarsExcludedFromRegistryEntry lists environment variables that internal/config reads but
@@ -38,26 +40,36 @@ var envVarsExcludedFromRegistryEntry = map[string]string{
 }
 
 // TestServerJsonListsConfiguredEnvVars fails when an environment variable is added to or
-// removed from config.go without server.json (the MCP Registry entry) and
+// removed from internal/config without server.json (the MCP Registry entry) and
 // envVarsExcludedFromRegistryEntry being kept in step. The test is the drift check: a new
 // variable must either be listed in server.json or gain an exclusion entry with a reason here.
 func TestServerJsonListsConfiguredEnvVars(t *testing.T) {
 	_, thisFile, _, _ := runtime.Caller(0)
 	dir := filepath.Dir(thisFile)
 
-	source, err := os.ReadFile(filepath.Join(dir, "config.go"))
+	sources, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
-		t.Fatalf("reading config.go: %v", err)
+		t.Fatalf("listing package sources: %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "..", "..", "server.json"))
 	if err != nil {
 		t.Fatalf("reading server.json: %v", err)
 	}
 
-	// Collect every env var name config.go references.
+	// Collect every env var name the package references (non-test files only, so the
+	// exclusion map itself and other tests do not count as reads).
 	configured := map[string]bool{}
-	for _, name := range envVarPattern.FindAllString(string(source), -1) {
-		configured[name] = true
+	for _, source := range sources {
+		if strings.HasSuffix(source, "_test.go") {
+			continue
+		}
+		content, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatalf("reading %s: %v", source, err)
+		}
+		for _, name := range envVarPattern.FindAllString(string(content), -1) {
+			configured[name] = true
+		}
 	}
 
 	// Collect the env var names server.json declares across all packages.
@@ -80,7 +92,7 @@ func TestServerJsonListsConfiguredEnvVars(t *testing.T) {
 				t.Errorf("server.json lists %s more than once", name)
 			}
 			if !configured[name] {
-				t.Errorf("server.json lists %s, but config.go no longer reads it; remove it from the entry", name)
+				t.Errorf("server.json lists %s, but internal/config no longer reads it; remove it from the entry", name)
 			}
 			listed[name] = true
 			order = append(order, name)
@@ -93,14 +105,14 @@ func TestServerJsonListsConfiguredEnvVars(t *testing.T) {
 		case listed[name]:
 		case envVarsExcludedFromRegistryEntry[name] != "":
 		default:
-			t.Errorf("config.go reads %s but server.json does not list it; add it to the registry entry or to envVarsExcludedFromRegistryEntry in server_json_test.go with a reason", name)
+			t.Errorf("internal/config reads %s but server.json does not list it; add it to the registry entry or to envVarsExcludedFromRegistryEntry in server_json_test.go with a reason", name)
 		}
 	}
 
 	// Exclusion entries must stay real: drop them when the variable disappears.
 	for name := range envVarsExcludedFromRegistryEntry {
 		if !configured[name] {
-			t.Errorf("envVarsExcludedFromRegistryEntry still excludes %s, but config.go no longer reads it; remove the stale entry", name)
+			t.Errorf("envVarsExcludedFromRegistryEntry still excludes %s, but internal/config no longer reads it; remove the stale entry", name)
 		}
 		if slices.Contains(order, name) {
 			t.Errorf("%s is both listed in server.json and excluded in envVarsExcludedFromRegistryEntry; pick one", name)
