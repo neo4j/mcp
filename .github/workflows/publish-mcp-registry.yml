@@ -47,7 +47,7 @@ jobs:
           SERVER_NAME=$(jq -r .name server.json)       # single source of truth: the file mcp-publisher publishes
           [ -n "$SERVER_NAME" ] && [ "$SERVER_NAME" != null ] || { echo "no .name in server.json" >&2; exit 1; }
           NAME_ENC="${SERVER_NAME//\//%2F}"
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.modelcontextprotocol.io/v0/servers/${NAME_ENC}/versions/${V}")
+          CODE=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "https://registry.modelcontextprotocol.io/v0/servers/${NAME_ENC}/versions/${V}")
           echo "registry returned $CODE for $SERVER_NAME $V"
           case "$CODE" in
             200) echo "skip=true"  >> "$GITHUB_OUTPUT" ;;
@@ -61,7 +61,7 @@ jobs:
           V: ${{ steps.v.outputs.version }}
         run: |
           for i in $(seq 1 30); do
-            curl -sf "https://pypi.org/pypi/neo4j-mcp-server/$V/json" >/dev/null && exit 0
+            curl -sf --max-time 30 "https://pypi.org/pypi/neo4j-mcp-server/$V/json" >/dev/null && exit 0
             echo "waiting for neo4j-mcp-server $V on PyPI ($i/30)"; sleep 60
           done
           echo "neo4j-mcp-server $V not on PyPI after 30 min" >&2; exit 1

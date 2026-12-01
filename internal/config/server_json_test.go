@@ -39,6 +39,31 @@ var envVarsExcludedFromRegistryEntry = map[string]string{
 	"NEO4J_MCP_TRANSPORT_MODE":                  "transport is fixed to stdio by the registry package's transport declaration",
 }
 
+// registryEntry mirrors the parts of server.json (the MCP Registry entry) these tests check.
+type registryEntry struct {
+	Packages []struct {
+		EnvironmentVariables []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+		} `json:"environmentVariables"`
+	} `json:"packages"`
+}
+
+// readServerJSON parses the registry entry at the repo root.
+func readServerJSON(t *testing.T) registryEntry {
+	t.Helper()
+	_, thisFile, _, _ := runtime.Caller(0)
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(thisFile), "..", "..", "server.json"))
+	if err != nil {
+		t.Fatalf("reading server.json: %v", err)
+	}
+	var entry registryEntry
+	if err := json.Unmarshal(raw, &entry); err != nil {
+		t.Fatalf("parsing server.json: %v", err)
+	}
+	return entry
+}
+
 // TestServerJsonListsConfiguredEnvVars fails when an environment variable is added to or
 // removed from internal/config without server.json (the MCP Registry entry) and
 // envVarsExcludedFromRegistryEntry being kept in step. The test is the drift check: a new
@@ -50,10 +75,6 @@ func TestServerJsonListsConfiguredEnvVars(t *testing.T) {
 	sources, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		t.Fatalf("listing package sources: %v", err)
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "..", "..", "server.json"))
-	if err != nil {
-		t.Fatalf("reading server.json: %v", err)
 	}
 
 	// Collect every env var name the package references (non-test files only, so the
@@ -73,16 +94,7 @@ func TestServerJsonListsConfiguredEnvVars(t *testing.T) {
 	}
 
 	// Collect the env var names server.json declares across all packages.
-	var entry struct {
-		Packages []struct {
-			EnvironmentVariables []struct {
-				Name string `json:"name"`
-			} `json:"environmentVariables"`
-		} `json:"packages"`
-	}
-	if err := json.Unmarshal(raw, &entry); err != nil {
-		t.Fatalf("parsing server.json: %v", err)
-	}
+	entry := readServerJSON(t)
 	listed := map[string]bool{}
 	var order []string
 	for _, pkg := range entry.Packages {
@@ -117,5 +129,33 @@ func TestServerJsonListsConfiguredEnvVars(t *testing.T) {
 		if slices.Contains(order, name) {
 			t.Errorf("%s is both listed in server.json and excluded in envVarsExcludedFromRegistryEntry; pick one", name)
 		}
+	}
+}
+
+// TestServerJsonToolsDescriptionMatchesAvailableTools fails when the tool names in the
+// NEO4J_MCP_TOOLS description drift from AvailableTools, which is the source of truth.
+func TestServerJsonToolsDescriptionMatchesAvailableTools(t *testing.T) {
+	const toolsVar, availablePrefix = "NEO4J_MCP_TOOLS", "Available: "
+
+	description := ""
+	for _, pkg := range readServerJSON(t).Packages {
+		for _, envVar := range pkg.EnvironmentVariables {
+			if envVar.Name == toolsVar {
+				description = envVar.Description
+			}
+		}
+	}
+	if description == "" {
+		t.Fatalf("server.json does not describe %s", toolsVar)
+	}
+
+	idx := strings.Index(description, availablePrefix)
+	if idx < 0 {
+		t.Fatalf("%s description does not list the available tools; expected a '%s...' section", toolsVar, availablePrefix)
+	}
+	listed := strings.Split(strings.TrimSpace(description[idx+len(availablePrefix):]), ", ")
+
+	if !slices.Equal(listed, AvailableTools) {
+		t.Errorf("%s description lists %v, but AvailableTools is %v; keep the registry entry in step", toolsVar, listed, AvailableTools)
 	}
 }
