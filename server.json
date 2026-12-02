@@ -40,8 +40,8 @@
         },
         {
           "name": "NEO4J_MCP_DATABASE",
-          "description": "Database name (default: neo4j)",
-          "isRequired": false,
+          "description": "Neo4j database name",
+          "isRequired": true,
           "format": "string"
         },
         {
