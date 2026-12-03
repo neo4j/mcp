@@ -1,2 +1,3 @@
 * @neo4j/team-dev-surface 
+/docs/ @neo4j/team-documentation
 /.github/ @neo4j/team-dev-surface 
