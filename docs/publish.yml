@@ -1,0 +1,65 @@
+# Use this playbook file when you need to build and publish multuple versions of your content together
+site:
+  title: Neo4j MCP
+  url: https://neo4j.com/docs
+  start_page: mcp:ROOT:index.adoc
+
+content:
+  sources:
+  - url: ./
+    branches: ['HEAD', '1.x']
+    exclude:
+    - '!**/_includes/*'
+    - '!**/readme.adoc'
+    - '!**/README.adoc'
+
+ui:
+  bundle:
+    url: https://static-content.neo4j.com/build/ui-bundle-latest.zip
+    snapshot: true
+  output_dir: /assets
+
+urls:
+  html_extension_style: indexify
+
+antora:
+  extensions:
+  - "@neo4j-antora/aliases-redirects"
+  - "@neo4j-antora/roles-labels"
+  - "@neo4j-antora/table-footnotes"
+  - "@neo4j-antora/xref-hash-validator"
+
+asciidoc:
+  extensions:
+  - "@neo4j-documentation/remote-include"
+  - "@neo4j-documentation/macros"
+  - "@neo4j-antora/mark-terms"
+  - "@neo4j-antora/antora-add-notes"
+  attributes:
+    # page-attributes are used by the ui-bundle and by extensions
+    page-theme: docs
+    page-type: Docs
+    page-search-type: Docs
+    page-search-site: Reference Docs
+    page-canonical-root: /docs
+    page-terms-to-mark: Cypher
+    page-pagination: true
+    page-no-canonical: true 
+    page-origin-private: false # change to false to display 'Raise an issue' links
+    page-hide-toc: false
+    page-mixpanel: 4bfb2414ab973c741b6f067bf06d5575
+    # legacy attributes - do not change these
+    includePDF: false
+    nonhtmloutput: ""
+    experimental: ''
+    # update the copyright value with the first commit in a new year
+    copyright: 2026
+    # icon attributes 
+    check-mark: icon:check[]
+    cross-mark: icon:times[]
+    # neo4j.com attributes. Always use when linking to neo4j.com URLs
+    neo4j-base-uri: ''
+    neo4j-docs-base-uri: /docs
+    common-license-page-uri: '{neo4j-docs-base-uri}/license'
+    page-add-notes-module: ROOT
+    
