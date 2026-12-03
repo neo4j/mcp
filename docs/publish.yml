@@ -6,8 +6,15 @@ site:
 
 content:
   sources:
-  - url: ./
-    branches: ['HEAD', '1.x']
+  - url: ..
+    start_path: docs
+    branches: HEAD
+    exclude:
+    - '!**/_includes/*'
+    - '!**/readme.adoc'
+    - '!**/README.adoc'
+  - url: https://github.com/neo4j/docs-mcp.git
+    branches: '1.x'
     exclude:
     - '!**/_includes/*'
     - '!**/readme.adoc'
