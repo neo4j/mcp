@@ -8,5 +8,6 @@ bin/
 .task
 renovate.json
 CONTRIBUTING.md
+docs/
 LICENSE.txt
 NOTICE.txt
