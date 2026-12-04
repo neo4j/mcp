@@ -100,7 +100,8 @@ jobs:
             --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
           tar xzf pub.tgz mcp-publisher
           EXPECTED=${BASE##*/v}
-          VERSION=$(./mcp-publisher --version 2>/dev/null || true)
+          # mcp-publisher prints its version with log.Printf, which goes to stderr
+          VERSION=$(./mcp-publisher --version 2>&1 || true)
           echo "$VERSION" | grep -qF "$EXPECTED" \
             || { echo "mcp-publisher reported '$VERSION', expected $EXPECTED" >&2; exit 1; }
           echo "mcp-publisher $VERSION"
