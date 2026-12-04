@@ -17,7 +17,7 @@
         {
             "customType": "regex",
             "managerFilePatterns": ["\\.github/workflows/publish-mcp-registry\\.yml$"],
-            "matchStrings": ["releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+            "matchStrings": ["modelcontextprotocol/registry/releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
             "datasourceTemplate": "github-releases",
             "depNameTemplate": "modelcontextprotocol/registry"
         },
