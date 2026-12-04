@@ -18,22 +18,22 @@
             "customType": "regex",
             "managerFilePatterns": ["\\.github/workflows/publish-mcp-registry\\.yml$"],
             "matchStrings": ["releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
-            "datasource": "github-releases",
-            "depName": "modelcontextprotocol/registry"
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "modelcontextprotocol/registry"
         },
         {
             "customType": "regex",
             "managerFilePatterns": ["\\.github/workflows/[^/]+\\.yml$"],
             "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+) # renovate: changie"],
-            "datasource": "github-releases",
-            "depName": "miniscruff/changie"
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "miniscruff/changie"
         },
         {
             "customType": "regex",
             "managerFilePatterns": ["\\.github/workflows/[^/]+\\.yml$"],
             "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+) # renovate: golangci-lint"],
-            "datasource": "github-releases",
-            "depName": "golangci/golangci-lint"
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "golangci/golangci-lint"
         }
     ],
     "packageRules": [
