@@ -44,6 +44,15 @@
         {
             "matchUpdateTypes": ["minor", "patch", "digest"],
             "groupName": "minor-and-patch"
+        },
+        {
+            "matchFileNames": ["docs/**"],
+            "groupName": "docs build",
+            "automerge": false
+        },
+        {
+            "matchPackageNames": ["neo4j/docs-tools"],
+            "pinDigests": false
         }
     ]
 }
