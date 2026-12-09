@@ -31,14 +31,7 @@ func omitEmbeddings(records []*neo4j.Record) []*neo4j.Record {
 func omitEmbeddingValue(v any) any {
 	switch val := v.(type) {
 	case map[string]any:
-		if val == nil {
-			return val
-		}
-		sanitized := make(map[string]any, len(val))
-		for k, item := range val {
-			sanitized[k] = omitEmbeddingValue(item)
-		}
-		return sanitized
+		return omitMapEmbeddings(val)
 	case []any:
 		if isEmbedding(val) {
 			return embeddingPlaceholder(len(val))
@@ -91,15 +84,27 @@ func vectorLength(v any) (int, bool) {
 	}
 }
 
-// omitNodeEmbeddings and omitRelationshipEmbeddings return a copy with new Props; the original
-// Props map is shared with the driver's record and must not be modified.
+// omitMapEmbeddings returns a new map with each value sanitized. It serves map values and the
+// Props of nodes and relationships, whose original map is shared with the driver's record and
+// must not be modified.
+func omitMapEmbeddings(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	sanitized := make(map[string]any, len(m))
+	for k, item := range m {
+		sanitized[k] = omitEmbeddingValue(item)
+	}
+	return sanitized
+}
+
 func omitNodeEmbeddings(n neo4j.Node) neo4j.Node {
-	n.Props = omitEmbeddingValue(n.Props).(map[string]any)
+	n.Props = omitMapEmbeddings(n.Props)
 	return n
 }
 
 func omitRelationshipEmbeddings(r neo4j.Relationship) neo4j.Relationship {
-	r.Props = omitEmbeddingValue(r.Props).(map[string]any)
+	r.Props = omitMapEmbeddings(r.Props)
 	return r
 }
 

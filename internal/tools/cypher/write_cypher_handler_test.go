@@ -6,7 +6,6 @@ package cypher_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,6 +14,8 @@ import (
 	"github.com/neo4j/mcp/internal/tools"
 	"github.com/neo4j/mcp/internal/tools/cypher"
 	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
 
@@ -259,15 +260,14 @@ func TestWriteCypherHandler_OmitEmbeddings(t *testing.T) {
 			handler := cypher.WriteCypherHandler(&tools.ToolDependencies{DBService: mockDB, AnalyticsService: analytics.NewMockService(ctrl)})
 			result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.WriteCypherInput{Query: query, OmitEmbeddings: tt.omitEmbeddings})
 
-			if err != nil || result == nil || result.IsError {
-				t.Fatalf("expected success, got result=%+v err=%v", result, err)
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.False(t, result.IsError, "expected success, got %+v", result)
+			require.Len(t, formatted, 1)
+			if !tt.omitEmbeddings {
+				assert.Same(t, records[0], formatted[0], "the driver records should be formatted as-is when omitEmbeddings is false")
 			}
-			if !tt.omitEmbeddings && formatted[0] != records[0] {
-				t.Error("expected the driver records to be formatted as-is when omitEmbeddings is false")
-			}
-			if !reflect.DeepEqual(formatted[0].Values[0], tt.want) {
-				t.Errorf("formatted value = %v, want %v", formatted[0].Values[0], tt.want)
-			}
+			assert.Equal(t, tt.want, formatted[0].Values[0])
 		})
 	}
 }

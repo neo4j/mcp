@@ -4,10 +4,11 @@
 package cypher
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // floats returns n float values, the shape the driver produces for a LIST<FLOAT>
@@ -24,9 +25,8 @@ func floats(n int) []any {
 func omitOne(t *testing.T, v any) any {
 	t.Helper()
 	got := omitEmbeddings([]*neo4j.Record{{Keys: []string{"x"}, Values: []any{v}}})
-	if len(got) != 1 || len(got[0].Values) != 1 {
-		t.Fatalf("omitEmbeddings() = %#v, want one record with one value", got)
-	}
+	require.Len(t, got, 1)
+	require.Len(t, got[0].Values, 1)
 	return got[0].Values[0]
 }
 
@@ -71,9 +71,7 @@ func TestOmitEmbeddings_Lists(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := omitOne(t, tt.value); !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("got %#v\nwant %#v", got, tt.want)
-			}
+			assert.Equal(t, tt.want, omitOne(t, tt.value))
 		})
 	}
 }
@@ -112,9 +110,7 @@ func TestOmitEmbeddings_GraphEntities(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := omitOne(t, tt.value); !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("got %#v\nwant %#v", got, tt.want)
-			}
+			assert.Equal(t, tt.want, omitOne(t, tt.value))
 		})
 	}
 }
@@ -139,9 +135,7 @@ func TestOmitEmbeddings_NativeVectors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := omitOne(t, tt.value); !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("got %#v\nwant %#v", got, tt.want)
-			}
+			assert.Equal(t, tt.want, omitOne(t, tt.value))
 		})
 	}
 }
@@ -153,16 +147,9 @@ func TestOmitEmbeddings_DoesNotModifyRecords(t *testing.T) {
 
 	got := omitEmbeddings([]*neo4j.Record{record})
 
-	if got[0] == record {
-		t.Fatal("omitEmbeddings returned the input record instead of a copy")
-	}
-	if !reflect.DeepEqual(got[0].Keys, record.Keys) {
-		t.Fatalf("keys = %v, want %v", got[0].Keys, record.Keys)
-	}
-	if v, ok := node.Props["embedding"].([]any); !ok || len(v) != 1536 {
-		t.Fatalf("node embedding was modified: %#v", node.Props["embedding"])
-	}
-	if v, ok := record.Values[1].([]any); !ok || len(v) != 1536 {
-		t.Fatalf("record value was modified: %#v", record.Values[1])
-	}
+	require.Len(t, got, 1)
+	assert.NotSame(t, record, got[0], "omitEmbeddings should return a copy, not the input record")
+	assert.Equal(t, record.Keys, got[0].Keys)
+	assert.Equal(t, floats(1536), node.Props["embedding"], "node embedding was modified")
+	assert.Equal(t, floats(1536), record.Values[1], "record value was modified")
 }
