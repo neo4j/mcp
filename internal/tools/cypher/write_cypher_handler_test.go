@@ -14,6 +14,8 @@ import (
 	"github.com/neo4j/mcp/internal/tools"
 	"github.com/neo4j/mcp/internal/tools/cypher"
 	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
 
@@ -224,4 +226,48 @@ func TestWriteCypherHandler(t *testing.T) {
 			t.Error("Expected error result for JSON formatting failure")
 		}
 	})
+}
+
+func TestWriteCypherHandler_OmitEmbeddings(t *testing.T) {
+	const query = "MATCH (m:Movie) SET m.seen = true RETURN m.embedding AS e"
+	embedding := make([]any, 1536)
+	for i := range embedding {
+		embedding[i] = 0.25
+	}
+
+	tests := []struct {
+		name           string
+		omitEmbeddings bool
+		want           any
+	}{
+		{name: "default leaves results unchanged", omitEmbeddings: false, want: embedding},
+		{name: "omitEmbeddings replaces embeddings", omitEmbeddings: true, want: "<embedding: 1536 values omitted>"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			records := []*neo4j.Record{{Keys: []string{"e"}, Values: []any{embedding}}}
+
+			mockDB := db.NewMockService(ctrl)
+			mockDB.EXPECT().ExecuteWriteQuery(gomock.Any(), query, gomock.Nil()).Return(records, nil)
+			var formatted []*neo4j.Record
+			mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).DoAndReturn(func(r []*neo4j.Record) (string, error) {
+				formatted = r
+				return "[]", nil
+			})
+
+			handler := cypher.WriteCypherHandler(&tools.ToolDependencies{DBService: mockDB, AnalyticsService: analytics.NewMockService(ctrl)})
+			result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.WriteCypherInput{Query: query, OmitEmbeddings: tt.omitEmbeddings})
+
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.False(t, result.IsError, "expected success, got %+v", result)
+			require.Len(t, formatted, 1)
+			if !tt.omitEmbeddings {
+				assert.Same(t, records[0], formatted[0], "the driver records should be formatted as-is when omitEmbeddings is false")
+			}
+			assert.Equal(t, tt.want, formatted[0].Values[0])
+		})
+	}
 }
