@@ -60,6 +60,9 @@ type Config struct {
 	HTTPTLSKeyFile           string        // Path to TLS private key file (required if HTTPTLSEnabled is true)
 	AuthHeaderName           string        // HTTP header name to read auth credentials from (default: "Authorization")
 	AllowUnauthenticatedPing bool          // If true, allows unauthenticated ping health checks in HTTP mode
+	HTTPPublicURL            string        // External base URL of this server, used to build OAuth discovery metadata URLs (optional; derived from the request when unset)
+	HTTPAuthorizationServers []string      // OAuth authorization server issuer identifiers advertised via Protected Resource Metadata (empty disables discovery)
+	HTTPOAuthScopes          []string      // OAuth scopes advertised via Protected Resource Metadata and in 401 challenges (optional)
 	RequestTimeout           time.Duration // Maximum duration for a single MCP request (default: 3m)
 }
 
@@ -165,6 +168,9 @@ type CLIOverrides struct {
 	TLSKeyFile               string
 	AuthHeaderName           string
 	AllowUnauthenticatedPing string
+	PublicURL                string
+	AuthorizationServers     string
+	Scopes                   string
 	RequestTimeout           string
 }
 
@@ -208,6 +214,9 @@ func LoadConfig(cliOverrides *CLIOverrides) (*Config, error) {
 		HTTPTLSKeyFile:           GetEnv("NEO4J_MCP_HTTP_TLS_KEY_FILE"),
 		AuthHeaderName:           GetEnvWithDefault("NEO4J_MCP_HTTP_AUTH_HEADER_NAME", "Authorization"),
 		AllowUnauthenticatedPing: ParseBool(GetEnv("NEO4J_MCP_HTTP_ALLOW_UNAUTHENTICATED_PING"), false),
+		HTTPPublicURL:            GetEnv("NEO4J_MCP_HTTP_PUBLIC_URL"),
+		HTTPAuthorizationServers: ParseCommaSeparatedString(GetEnv("NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS")),
+		HTTPOAuthScopes:          ParseCommaSeparatedString(GetEnv("NEO4J_MCP_HTTP_SCOPES")),
 	}
 
 	requestTimeout, err := ParseDuration(GetEnv("NEO4J_MCP_REQUEST_TIMEOUT"), DefaultRequestTimeout)
@@ -279,6 +288,15 @@ func LoadConfig(cliOverrides *CLIOverrides) (*Config, error) {
 		if cliOverrides.AllowUnauthenticatedPing != "" {
 			cfg.AllowUnauthenticatedPing = ParseBool(cliOverrides.AllowUnauthenticatedPing, false)
 		}
+		if cliOverrides.PublicURL != "" {
+			cfg.HTTPPublicURL = cliOverrides.PublicURL
+		}
+		if cliOverrides.AuthorizationServers != "" {
+			cfg.HTTPAuthorizationServers = ParseCommaSeparatedString(cliOverrides.AuthorizationServers)
+		}
+		if cliOverrides.Scopes != "" {
+			cfg.HTTPOAuthScopes = ParseCommaSeparatedString(cliOverrides.Scopes)
+		}
 		if cliOverrides.RequestTimeout != "" {
 			requestTimeout, err := ParseDuration(cliOverrides.RequestTimeout, DefaultRequestTimeout)
 			if err != nil {
@@ -317,6 +335,19 @@ func LoadConfig(cliOverrides *CLIOverrides) (*Config, error) {
 	}
 	// store normalized value
 	cfg.AuthHeaderName = headName
+
+	// Normalize OAuth discovery settings so metadata URLs are built from canonical values.
+	publicURL, err := NormalizeBaseURL(cfg.HTTPPublicURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid NEO4J_MCP_HTTP_PUBLIC_URL: %w", err)
+	}
+	cfg.HTTPPublicURL = publicURL
+
+	authorizationServers, err := NormalizeAuthorizationServers(cfg.HTTPAuthorizationServers)
+	if err != nil {
+		return nil, fmt.Errorf("invalid NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS: %w", err)
+	}
+	cfg.HTTPAuthorizationServers = authorizationServers
 
 	// Validate configuration
 	if err := cfg.Validate(); err != nil {

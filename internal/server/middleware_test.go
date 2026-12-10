@@ -96,7 +96,7 @@ func bearerTokenCheckHandler(t *testing.T, expectToken bool, expectedToken strin
 }
 
 func TestAuthMiddleware_WithValidBasicCredentials(t *testing.T) {
-	handler := authMiddleware("Authorization", nil)(authCheckHandler(t, true, "testuser", "testpass"))
+	handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(authCheckHandler(t, true, "testuser", "testpass"))
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.SetBasicAuth("testuser", "testpass")
@@ -110,7 +110,7 @@ func TestAuthMiddleware_WithValidBasicCredentials(t *testing.T) {
 }
 
 func TestAuthMiddleware_WithoutCredentials(t *testing.T) {
-	handler := authMiddleware("Authorization", nil)(mockHandler())
+	handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(mockHandler())
 
 	req := httptest.NewRequest("GET", "/", nil)
 	rec := httptest.NewRecorder()
@@ -141,7 +141,7 @@ func TestAuthMiddleware_WithEmptyBasicCredentials(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			handler := authMiddleware("Authorization", nil)(mockHandler())
+			handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(mockHandler())
 
 			req := httptest.NewRequest("GET", "/", nil)
 			req.SetBasicAuth(tc.username, tc.password)
@@ -163,7 +163,7 @@ func TestAuthMiddleware_WithEmptyBasicCredentials(t *testing.T) {
 }
 
 func TestAuthMiddleware_WithValidBearerToken(t *testing.T) {
-	handler := authMiddleware("Authorization", nil)(bearerTokenCheckHandler(t, true, "test-token-123"))
+	handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(bearerTokenCheckHandler(t, true, "test-token-123"))
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer test-token-123")
@@ -177,7 +177,7 @@ func TestAuthMiddleware_WithValidBearerToken(t *testing.T) {
 }
 
 func TestAuthMiddleware_WithBearerTokenAndExtraSpaces(t *testing.T) {
-	handler := authMiddleware("Authorization", nil)(bearerTokenCheckHandler(t, true, "test-token-456"))
+	handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(bearerTokenCheckHandler(t, true, "test-token-456"))
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer   test-token-456  ")
@@ -191,7 +191,7 @@ func TestAuthMiddleware_WithBearerTokenAndExtraSpaces(t *testing.T) {
 }
 
 func TestAuthMiddleware_WithEmptyBearerToken(t *testing.T) {
-	handler := authMiddleware("Authorization", nil)(mockHandler())
+	handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(mockHandler())
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer ")
@@ -210,7 +210,7 @@ func TestAuthMiddleware_WithEmptyBearerToken(t *testing.T) {
 
 func TestAuthMiddleware_FallbackToBasicAuth(t *testing.T) {
 	// When no bearer token, should fall back to basic auth
-	handler := authMiddleware("Authorization", nil)(authCheckHandler(t, true, "testuser", "testpass"))
+	handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(authCheckHandler(t, true, "testuser", "testpass"))
 
 	req := httptest.NewRequest("GET", "/", nil)
 	req.SetBasicAuth("testuser", "testpass")
@@ -779,7 +779,7 @@ func TestAuthMiddleware_BlocksUnauthenticatedPingWhenDisabled(t *testing.T) {
 }
 
 func TestAuthMiddleware_InvalidBasicAuthHeader(t *testing.T) {
-	handler := authMiddleware("Authorization", nil)(mockHandler())
+	handler := authMiddleware(authMiddlewareOptions{HeaderName: "Authorization"})(mockHandler())
 
 	req := httptest.NewRequest("GET", "/", nil)
 	// Invalid basic auth header
@@ -912,7 +912,7 @@ func TestNeo4jDriverMiddleware_ErrorPaths(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			registry := db_mocks.NewMockDriverRegistry(gomock.NewController(t))
 			tt.setupRegistry(registry)
-			handler := neo4jDriverMiddleware(tt.resolver, registry)(mockHandler())
+			handler := neo4jDriverMiddleware(tt.resolver, registry, nil)(mockHandler())
 			req := httptest.NewRequest(http.MethodPost, "/db/neo4j/mcp", nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
@@ -925,7 +925,7 @@ func TestNeo4jDriverMiddleware_URINotAllowed(t *testing.T) {
 	allowed, err := config.ParseAllowedURIs("db.example.com")
 	require.NoError(t, err)
 	registry := db_mocks.NewMockDriverRegistry(gomock.NewController(t))
-	handler := neo4jDriverMiddleware(&HeaderURIResolver{allowed: allowed}, registry)(mockHandler())
+	handler := neo4jDriverMiddleware(&HeaderURIResolver{allowed: allowed}, registry, nil)(mockHandler())
 	req := httptest.NewRequest(http.MethodPost, "/db/neo4j/mcp", nil)
 	req.Header.Set(URIHeader, "bolt://10.0.0.5:22")
 	rec := httptest.NewRecorder()

@@ -146,6 +146,77 @@ Then configure your MCP client to send the custom header, for example in `mcp.js
 }
 ----
 
+== OAuth discovery
+
+HTTP mode can advertise an OAuth authorization server to MCP clients so they can run the standard authorization flow (MCP specification 2025-11-25 and later) instead of relying on a manually configured token.
+The server publishes OAuth 2.0 Protected Resource Metadata (RFC 9728) and points clients at it from the `401 Unauthorized` challenge.
+
+Discovery is off by default and turns on when at least one authorization server is configured:
+
+[source, bash]
+----
+export NEO4J_MCP_TRANSPORT_MODE="http"
+export NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS="https://auth.example.com"
+export NEO4J_MCP_HTTP_SCOPES="neo4j.read,neo4j.write"
+export NEO4J_MCP_HTTP_PUBLIC_URL="https://mcp.example.com"
+neo4j-mcp
+----
+
+*NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS (--http-authorization-servers)*: comma-separated issuer identifiers of the authorization servers that issue tokens for this deployment, such as your identity provider or Neo4j's SSO endpoint.
+Empty (the default) disables discovery.
+
+*NEO4J_MCP_HTTP_SCOPES (--http-scopes)*: comma-separated scopes advertised in the metadata document and in the `401` challenge.
+Optional.
+
+*NEO4J_MCP_HTTP_PUBLIC_URL (--http-public-url)*: externally visible base URL of the server.
+Set it when the server runs behind a proxy, so the metadata URLs and the `resource` identifier match what clients call.
+When unset, the server derives the base URL from each request (`X-Forwarded-Proto` is honoured).
+
+=== Metadata endpoints
+
+Both forms of the metadata document are served without credentials:
+
+[cols="2*", options="header"]
+|===
+| Path | Describes
+| `/.well-known/oauth-protected-resource` | The server as a whole
+| `/.well-known/oauth-protected-resource/db/{databaseName}/mcp` | A single MCP endpoint; clients derive this form from the endpoint URL
+|===
+
+The path-inserted document returns the MCP endpoint as its `resource` identifier, which is what clients use when requesting a token.
+
+[source, json]
+----
+{
+  "resource": "https://mcp.example.com/db/neo4j/mcp",
+  "authorization_servers": ["https://auth.example.com"],
+  "scopes_supported": ["neo4j.read", "neo4j.write"],
+  "bearer_methods_supported": ["header"]
+}
+----
+
+=== The 401 challenge
+
+Unauthenticated requests to the MCP endpoint now carry the metadata URL, so clients do not need to guess it:
+
+[source, bash]
+----
+$ curl -si -X POST https://mcp.example.com/db/neo4j/mcp -d '{"jsonrpc":"2.0","id":1,"method":"initialize"}'
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Basic realm="Neo4j MCP Server"
+WWW-Authenticate: Bearer realm="Neo4j MCP Server", resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/db/neo4j/mcp", scope="neo4j.read neo4j.write"
+----
+
+Bearer and Basic credentials keep working exactly as before: discovery is additive, and the server still forwards tokens to Neo4j rather than validating them itself.
+
+[NOTE]
+====
+Client registration is handled by the authorization server, not by this server.
+If the authorization server advertises `client_id_metadata_document_supported: true` in its own metadata, MCP clients can register themselves with a Client ID Metadata Document and no further configuration is needed here.
+====
+
+
+
 == Unauthenticated endpoints
 
 By default, all HTTP requests require valid credentials.

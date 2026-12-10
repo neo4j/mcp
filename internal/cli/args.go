@@ -40,6 +40,9 @@ Options:
   --http-tls-key-file <PATH>          Path to TLS private key file (overrides NEO4J_MCP_HTTP_TLS_KEY_FILE)
   --http-auth-header-name <HEADER>    Name of the HTTP header to read auth credentials from (overrides NEO4J_MCP_HTTP_AUTH_HEADER_NAME)
   --http-allow-unauthenticated-ping <BOOLEAN> Allow unauthenticated ping (overrides NEO4J_MCP_HTTP_ALLOW_UNAUTHENTICATED_PING)
+  --http-public-url <URL>             External base URL of this server, used to build OAuth discovery metadata (overrides NEO4J_MCP_HTTP_PUBLIC_URL)
+  --http-authorization-servers <URLS> Comma-separated OAuth authorization server issuer URLs advertised via Protected Resource Metadata (overrides NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS)
+  --http-scopes <SCOPES>              Comma-separated OAuth scopes advertised via Protected Resource Metadata and 401 challenges (overrides NEO4J_MCP_HTTP_SCOPES)
   --request-timeout <DURATION>       Maximum duration for a single MCP request, up to 30m. Also caps the per-request X-Neo4j-MCP-Request-Timeout header in HTTP mode (overrides environment variable NEO4J_MCP_REQUEST_TIMEOUT)
 
 Required Environment Variables (STDIO mode):
@@ -65,6 +68,9 @@ Optional Environment Variables:
   NEO4J_MCP_HTTP_TLS_KEY_FILE Path to TLS private key file (required when TLS is enabled)
   NEO4J_MCP_HTTP_AUTH_HEADER_NAME Name of the HTTP header to read auth credentials from (default: Authorization)
   NEO4J_MCP_HTTP_ALLOW_UNAUTHENTICATED_PING Allow unauthenticated ping health checks (default: false)
+  NEO4J_MCP_HTTP_PUBLIC_URL External base URL of this server, used to build OAuth discovery metadata (optional; derived from the request when unset)
+  NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS Comma-separated OAuth authorization server issuer URLs advertised via Protected Resource Metadata (optional; empty disables OAuth discovery)
+  NEO4J_MCP_HTTP_SCOPES Comma-separated OAuth scopes advertised via Protected Resource Metadata and 401 challenges (optional)
   NEO4J_MCP_REQUEST_TIMEOUT Maximum duration for a single MCP request (default: 3m, maximum: 30m)
 
 Examples:
@@ -97,6 +103,9 @@ type Args struct {
 	HTTPTLSKeyFile               string
 	AuthHeaderName               string
 	HTTPAllowUnauthenticatedPing string
+	HTTPPublicURL                string
+	HTTPAuthorizationServers     string
+	HTTPOAuthScopes              string
 	RequestTimeout               string
 }
 
@@ -121,6 +130,9 @@ var argsSlice = []string{
 	"--http-tls-key-file",
 	"--http-auth-header-name",
 	"--http-allow-unauthenticated-ping",
+	"--http-public-url",
+	"--http-authorization-servers",
+	"--http-scopes",
 	"--request-timeout",
 }
 
@@ -152,6 +164,9 @@ func ParseConfigFlags() *Args {
 	httpTLSKeyFile := flag.String("http-tls-key-file", "", "Path to TLS private key file (overrides NEO4J_MCP_HTTP_TLS_KEY_FILE env var)")
 	authHeaderName := flag.String("http-auth-header-name", "", "Name of the HTTP header to read auth credentials from (overrides NEO4J_MCP_HTTP_AUTH_HEADER_NAME env var)")
 	allowUnauthenticatedPing := flag.String("http-allow-unauthenticated-ping", "", "Allow unauthenticated ping: true or false (overrides NEO4J_MCP_HTTP_ALLOW_UNAUTHENTICATED_PING env var)")
+	httpPublicURL := flag.String("http-public-url", "", "External base URL of this server, used to build OAuth discovery metadata (overrides NEO4J_MCP_HTTP_PUBLIC_URL env var)")
+	httpAuthorizationServers := flag.String("http-authorization-servers", "", "Comma-separated OAuth authorization server issuer URLs advertised via Protected Resource Metadata (overrides NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS env var)")
+	httpOAuthScopes := flag.String("http-scopes", "", "Comma-separated OAuth scopes advertised via Protected Resource Metadata and 401 challenges (overrides NEO4J_MCP_HTTP_SCOPES env var)")
 	requestTimeout := flag.String("request-timeout", "", "Maximum duration for a single MCP request, up to 30m (overrides NEO4J_MCP_REQUEST_TIMEOUT env var)")
 	flag.Parse()
 
@@ -174,6 +189,9 @@ func ParseConfigFlags() *Args {
 		HTTPTLSKeyFile:               *httpTLSKeyFile,
 		HTTPAllowUnauthenticatedPing: *allowUnauthenticatedPing,
 		AuthHeaderName:               *authHeaderName,
+		HTTPPublicURL:                *httpPublicURL,
+		HTTPAuthorizationServers:     *httpAuthorizationServers,
+		HTTPOAuthScopes:              *httpOAuthScopes,
 		RequestTimeout:               *requestTimeout,
 	}
 }

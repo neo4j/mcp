@@ -52,6 +52,9 @@ func main() {
 		TLSKeyFile:               cliArgs.HTTPTLSKeyFile,
 		AuthHeaderName:           cliArgs.AuthHeaderName,
 		AllowUnauthenticatedPing: cliArgs.HTTPAllowUnauthenticatedPing,
+		PublicURL:                cliArgs.HTTPPublicURL,
+		AuthorizationServers:     cliArgs.HTTPAuthorizationServers,
+		Scopes:                   cliArgs.HTTPOAuthScopes,
 		RequestTimeout:           cliArgs.RequestTimeout,
 	})
 	if err != nil {

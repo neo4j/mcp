@@ -68,6 +68,9 @@ See xref:authentication.adoc[] for authentication details.
 If the authentication header is missing, the server returns `401`.
 You can selectively bypass authentication for `ping` with the server option documented in xref:http-configuration.adoc[HTTP configuration].
 
+When an OAuth authorization server is configured, `401` responses also advertise OAuth 2.0 Protected Resource Metadata so MCP clients can run an authorization flow.
+See xref:authentication.adoc#_oauth_discovery[OAuth discovery].
+
 == Optional request headers
 
 These headers narrow the server's configured tool set or timeout for a single request.

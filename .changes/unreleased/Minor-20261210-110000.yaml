@@ -1,0 +1,3 @@
+kind: Minor
+body: HTTP mode now serves OAuth 2.0 Protected Resource Metadata (RFC 9728) and advertises it in 401 challenges, so MCP clients can discover the authorization server and complete an OAuth flow instead of requiring a hand-configured token. Configure it with NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS (plus optional NEO4J_MCP_HTTP_PUBLIC_URL and NEO4J_MCP_HTTP_SCOPES); discovery is disabled when no authorization server is configured.
+time: 2026-12-10T11:00:00+00:00

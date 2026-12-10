@@ -625,6 +625,16 @@ func (s *Neo4jMCPServer) StartHTTPServer() error {
 	// All other paths go through the full middleware chain which enforces auth and path validation.
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", healthzHandler)
+
+	// OAuth 2.0 Protected Resource Metadata (RFC 9728) is public discovery data: it must be
+	// reachable without credentials, so it is mounted beside /healthz rather than inside the
+	// authentication chain (which would 401 the document itself).
+	if len(s.config.HTTPAuthorizationServers) > 0 {
+		prmHandler := s.newProtectedResourceMetadataHandler()
+		mux.Handle(protectedResourceMetadataPath, prmHandler)
+		mux.Handle(protectedResourceMetadataPath+"/", prmHandler)
+	}
+
 	mux.Handle("/", s.chainMiddleware(allowedOrigins, mcpServerHTTP))
 
 	// Wrap handler with middleware and create HTTP server

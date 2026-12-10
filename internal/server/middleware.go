@@ -41,11 +41,22 @@ func (s *Neo4jMCPServer) chainMiddleware(allowedOrigins []string, next http.Hand
 		unauthMethods = append(unauthMethods, "ping")
 	}
 
-	if s.uriResolver != nil && s.driverRegistry != nil {
-		handler = neo4jDriverMiddleware(s.uriResolver, s.driverRegistry)(handler)
+	authOpts := authMiddlewareOptions{
+		HeaderName:             s.config.AuthHeaderName,
+		UnauthenticatedMethods: unauthMethods,
+	}
+	// Advertise OAuth discovery only when an authorization server is configured; without one
+	// clients would follow the metadata to a dead end.
+	if len(s.config.HTTPAuthorizationServers) > 0 {
+		authOpts.ResourceMetadataURL = s.resourceMetadataURL
+		authOpts.Scopes = s.config.HTTPOAuthScopes
 	}
 
-	handler = authMiddleware(s.config.AuthHeaderName, unauthMethods)(handler)
+	if s.uriResolver != nil && s.driverRegistry != nil {
+		handler = neo4jDriverMiddleware(s.uriResolver, s.driverRegistry, authOpts.challengeFunc())(handler)
+	}
+
+	handler = authMiddleware(authOpts)(handler)
 	handler = corsMiddleware(allowedOrigins, s.config.AuthHeaderName)(handler)
 	handler = dbNameMiddleware()(handler)
 	handler = pathValidationMiddleware()(handler)
@@ -109,7 +120,7 @@ func observabilityMiddleware() func(http.Handler) http.Handler {
 }
 
 // neo4jDriverMiddleware resolves the Neo4j bolt URI from the header
-func neo4jDriverMiddleware(resolver URIResolver, registry database.DriverRegistry) func(http.Handler) http.Handler {
+func neo4jDriverMiddleware(resolver URIResolver, registry database.DriverRegistry, challenge authChallengeFunc) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if raw := r.Header.Get(URIHeader); raw != "" {
@@ -160,7 +171,11 @@ func neo4jDriverMiddleware(resolver URIResolver, registry database.DriverRegistr
 					if _, isBearer := mcpcontext.GetBearerToken(r.Context()); isBearer {
 						scheme = "Bearer"
 					}
-					w.Header().Set("WWW-Authenticate", scheme+` realm="Neo4j MCP Server"`)
+					if scheme == "Bearer" && challenge != nil {
+						w.Header().Set("WWW-Authenticate", challenge(r))
+					} else {
+						w.Header().Set("WWW-Authenticate", scheme+` realm="Neo4j MCP Server"`)
+					}
 					rejectRequest(w, r, http.StatusUnauthorized, "invalid_credentials", "Unauthorized: invalid credentials")
 					return
 				}
@@ -187,15 +202,59 @@ func uriRejectionReason(err error) string {
 	}
 }
 
+// authMiddlewareOptions configures HTTP authentication enforcement.
+type authMiddlewareOptions struct {
+	// HeaderName is the request header credentials are read from.
+	HeaderName string
+	// UnauthenticatedMethods is an optional list of JSON-RPC method names (e.g. "ping")
+	// that are permitted without credentials.
+	UnauthenticatedMethods []string
+	// ResourceMetadataURL, when set, is advertised in the Bearer challenge as the RFC 9728
+	// resource_metadata parameter so clients can discover the authorization server.
+	ResourceMetadataURL func(*http.Request) string
+	// Scopes, when set, is advertised in the Bearer challenge.
+	Scopes []string
+}
+
+// challengeFunc returns the Bearer challenge builder when OAuth discovery is configured, or nil.
+func (o authMiddlewareOptions) challengeFunc() authChallengeFunc {
+	if o.ResourceMetadataURL == nil && len(o.Scopes) == 0 {
+		return nil
+	}
+
+	return o.bearerChallenge
+}
+
+// authChallengeFunc builds the WWW-Authenticate value for a 401 response.
+type authChallengeFunc func(*http.Request) string
+
+// bearerChallenge builds the Bearer WWW-Authenticate value, including OAuth discovery
+// parameters when they are configured.
+func (o authMiddlewareOptions) bearerChallenge(r *http.Request) string {
+	params := []string{`realm="Neo4j MCP Server"`}
+	if o.ResourceMetadataURL != nil {
+		if url := o.ResourceMetadataURL(r); url != "" {
+			params = append(params, fmt.Sprintf("resource_metadata=%q", url))
+		}
+	}
+	if len(o.Scopes) > 0 {
+		params = append(params, fmt.Sprintf("scope=%q", strings.Join(o.Scopes, " ")))
+	}
+
+	return "Bearer " + strings.Join(params, ", ")
+}
+
 // authMiddleware enforces HTTP authentication (Bearer token or Basic Auth) for all requests in HTTP mode.
 // Tries Bearer token first (from Authorization: Bearer header), then falls back to Basic Auth.
 // Credentials are extracted and stored in the request context for tools to create
 // per-request Neo4j driver connections, enabling multi-tenant scenarios.
-// unauthenticatedMethods is an optional list of JSON-RPC method names (e.g. "ping")
+// opts.UnauthenticatedMethods is an optional list of JSON-RPC method names (e.g. "ping")
 // that are permitted without credentials.
 // Returns 401 Unauthorized if credentials are missing or malformed.
 // Invalid credentials are not checked here: that is delegated to neo4jDriverMiddleware.
-func authMiddleware(headerName string, unauthenticatedMethods []string) func(http.Handler) http.Handler {
+func authMiddleware(opts authMiddlewareOptions) func(http.Handler) http.Handler {
+	headerName := opts.HeaderName
+	unauthenticatedMethods := opts.UnauthenticatedMethods
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
@@ -213,7 +272,7 @@ func authMiddleware(headerName string, unauthenticatedMethods []string) func(htt
 				token = strings.TrimSpace(token)
 
 				if token == "" {
-					w.Header().Set("WWW-Authenticate", `Bearer realm="Neo4j MCP Server"`)
+					w.Header().Set("WWW-Authenticate", opts.bearerChallenge(r))
 					rejectRequest(w, r, http.StatusUnauthorized, "empty_bearer", "Unauthorized: Bearer token is empty")
 					return
 				}
@@ -249,7 +308,7 @@ func authMiddleware(headerName string, unauthenticatedMethods []string) func(htt
 				}
 
 				w.Header().Add("WWW-Authenticate", `Basic realm="Neo4j MCP Server"`)
-				w.Header().Add("WWW-Authenticate", `Bearer realm="Neo4j MCP Server"`)
+				w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r))
 				rejectRequest(w, r, http.StatusUnauthorized, "missing_auth", "Unauthorized: Basic or Bearer authentication required")
 				return
 			}

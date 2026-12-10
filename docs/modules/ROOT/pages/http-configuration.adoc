@@ -16,6 +16,9 @@ Environment variables and equivalent command-line flags for HTTP mode:
 | `NEO4J_MCP_HTTP_ALLOWED_ORIGINS` | `--http-allowed-origins` | CORS configuration (comma-separated list, `*` for all, empty to disable) | _empty (disabled)_
 | `NEO4J_MCP_HTTP_AUTH_HEADER_NAME` | `--http-auth-header-name` | Header used for per-request credentials (see xref:authentication.adoc#_custom_auth_header_name[Custom auth header name]) | `Authorization`
 | `NEO4J_MCP_HTTP_ALLOW_UNAUTHENTICATED_PING` | `--http-allow-unauthenticated-ping` | Allow JSON-RPC `ping` without credentials (see xref:authentication.adoc#_unauthenticated_endpoints[Unauthenticated endpoints]) | `false`
+| `NEO4J_MCP_HTTP_PUBLIC_URL` | `--http-public-url` | Externally visible base URL, used to build OAuth discovery metadata when the server runs behind a proxy (see xref:authentication.adoc#_oauth_discovery[OAuth discovery]) | _derived from the request_ |
+| `NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS` | `--http-authorization-servers` | Comma-separated OAuth authorization server issuer URLs advertised to MCP clients; empty disables OAuth discovery | _empty (disabled)_ |
+| `NEO4J_MCP_HTTP_SCOPES` | `--http-scopes` | Comma-separated OAuth scopes advertised in the metadata document and in `401` challenges | _empty_ |
 |===
 
 
