@@ -204,9 +204,12 @@ Unauthenticated requests to the MCP endpoint now carry the metadata URL, so clie
 ----
 $ curl -si -X POST https://mcp.example.com/db/neo4j/mcp -d '{"jsonrpc":"2.0","id":1,"method":"initialize"}'
 HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Basic realm="Neo4j MCP Server"
 WWW-Authenticate: Bearer realm="Neo4j MCP Server", resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/db/neo4j/mcp", scope="neo4j.read neo4j.write"
+WWW-Authenticate: Basic realm="Neo4j MCP Server"
 ----
+
+The Bearer challenge comes first so that clients which read only the first challenge still find the discovery parameters.
+Without discovery configured the order is unchanged: Basic first, then Bearer.
 
 Bearer and Basic credentials keep working exactly as before: discovery is additive, and the server still forwards tokens to Neo4j rather than validating them itself.
 
@@ -217,6 +220,55 @@ If the authorization server advertises `client_id_metadata_document_supported: t
 
 Some authorization servers advertise the capability but still require each client's metadata document to be registered up front, rejecting unknown URL client identifiers.
 In that case the client's document must be imported into the authorization server before the first connection; check with whoever owns the identity provider configuration.
+====
+
+=== Using an enterprise identity provider
+
+When the Neo4j instance behind the server is configured for OIDC single sign-on, point discovery at that same identity provider so clients authenticate with the users' corporate accounts:
+
+[source, bash]
+----
+export NEO4J_MCP_TRANSPORT_MODE="http"
+export NEO4J_MCP_HTTP_PUBLIC_URL="https://mcp.example.com"
+export NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS="https://idp.example.com/"   # issuer, exactly as published
+export NEO4J_MCP_HTTP_SCOPES="neo4j.read,neo4j.write"
+----
+
+Two things decide whether clients can onboard without manual work, and both live in the identity provider's metadata document (`https://idp.example.com/.well-known/oauth-authorization-server`):
+
+[cols="2,3", options="header"]
+|===
+| Metadata field | What it controls
+| `client_id_metadata_document_supported` | Whether clients can identify themselves with a Client ID Metadata Document URL. When it is `true`, a new client connects without anyone registering it first.
+| `token_endpoint_auth_methods_supported` | The client must be allowed to authenticate as a public client (`none`). Some clients require it in the same document before they will use metadata documents at all.
+|===
+
+Clients try registration in this order, so a gap in either field usually costs onboarding effort rather than breaking the connection:
+
+. A pre-registered client (client ID and secret handed out by the identity provider).
+. A Client ID Metadata Document, when the identity provider advertises support.
+. Dynamic client registration, where the identity provider still allows it.
+
+Check the fields directly rather than relying on vendor documentation, because support varies by product, version, and tenant:
+
+[source, bash]
+----
+$ curl -s https://idp.example.com/.well-known/oauth-authorization-server \
+    | jq '{client_id_metadata_document_supported, token_endpoint_auth_methods_supported}'
+----
+
+[NOTE]
+====
+This server does not verify tokens.
+It forwards the bearer token to Neo4j, which validates it against its own SSO configuration.
+Discovery only tells clients where to obtain a token; the trust decision stays with the database.
+====
+
+[NOTE]
+====
+Run one server per Neo4j instance and give it the instance's own public URL.
+The `resource` identifier in the metadata document is derived from that URL plus the endpoint path, and it is what clients request the token for.
+A single server fronting instances from different organizations cannot describe them all correctly.
 ====
 
 

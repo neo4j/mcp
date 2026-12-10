@@ -307,8 +307,15 @@ func authMiddleware(opts authMiddlewareOptions) func(http.Handler) http.Handler 
 					}
 				}
 
-				w.Header().Add("WWW-Authenticate", `Basic realm="Neo4j MCP Server"`)
-				w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r))
+				// When OAuth discovery is configured, advertise the Bearer challenge first: clients
+				// that only read the first challenge must still find the discovery parameters.
+				if opts.challengeFunc() != nil {
+					w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r))
+					w.Header().Add("WWW-Authenticate", `Basic realm="Neo4j MCP Server"`)
+				} else {
+					w.Header().Add("WWW-Authenticate", `Basic realm="Neo4j MCP Server"`)
+					w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r))
+				}
 				rejectRequest(w, r, http.StatusUnauthorized, "missing_auth", "Unauthorized: Basic or Bearer authentication required")
 				return
 			}
