@@ -45,11 +45,12 @@ func TestNormalizeBaseURL(t *testing.T) {
 }
 
 func TestNormalizeAuthorizationServers(t *testing.T) {
-	got, err := NormalizeAuthorizationServers([]string{"https://auth.example.com/", "https://login.example.com/tenant1"})
+	// Issuers are preserved verbatim: Auth0 publishes "https://<tenant>/" and RFC 8414 compares exactly.
+	got, err := NormalizeAuthorizationServers([]string{" https://auth.example.com/ ", "https://login.example.com/tenant1"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(got) != 2 || got[0] != "https://auth.example.com" || got[1] != "https://login.example.com/tenant1" {
+	if len(got) != 2 || got[0] != "https://auth.example.com/" || got[1] != "https://login.example.com/tenant1" {
 		t.Errorf("unexpected normalized issuers: %v", got)
 	}
 
@@ -73,7 +74,7 @@ func TestLoadConfig_OAuthDiscovery(t *testing.T) {
 	if cfg.HTTPPublicURL != "https://mcp.example.com" {
 		t.Errorf("HTTPPublicURL: expected normalized URL, got %q", cfg.HTTPPublicURL)
 	}
-	if len(cfg.HTTPAuthorizationServers) != 2 || cfg.HTTPAuthorizationServers[0] != "https://auth.example.com" {
+	if len(cfg.HTTPAuthorizationServers) != 2 || cfg.HTTPAuthorizationServers[0] != "https://auth.example.com/" {
 		t.Errorf("HTTPAuthorizationServers: unexpected value %v", cfg.HTTPAuthorizationServers)
 	}
 	if len(cfg.HTTPOAuthScopes) != 2 || cfg.HTTPOAuthScopes[1] != "neo4j.write" {

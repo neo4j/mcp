@@ -163,6 +163,7 @@ neo4j-mcp
 ----
 
 *NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS (--http-authorization-servers)*: comma-separated issuer identifiers of the authorization servers that issue tokens for this deployment, such as your identity provider or Neo4j's SSO endpoint.
+Write each issuer exactly as the authorization server publishes it in its metadata, including a trailing slash if it has one (Auth0 issuers do, for example `https://tenant.eu.auth0.com/`), because clients compare the issuer to the published value.
 Empty (the default) disables discovery.
 
 *NEO4J_MCP_HTTP_SCOPES (--http-scopes)*: comma-separated scopes advertised in the metadata document and in the `401` challenge.
@@ -213,6 +214,9 @@ Bearer and Basic credentials keep working exactly as before: discovery is additi
 ====
 Client registration is handled by the authorization server, not by this server.
 If the authorization server advertises `client_id_metadata_document_supported: true` in its own metadata, MCP clients can register themselves with a Client ID Metadata Document and no further configuration is needed here.
+
+Some authorization servers advertise the capability but still require each client's metadata document to be registered up front, rejecting unknown URL client identifiers.
+In that case the client's document must be imported into the authorization server before the first connection; check with whoever owns the identity provider configuration.
 ====
 
 
