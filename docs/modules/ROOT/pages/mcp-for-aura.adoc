@@ -5,8 +5,10 @@ Each instance exposes its own MCP server URL, which you connect to over HTTP fro
 
 [NOTE]
 ====
-MCP for Aura is available for Free, Professional, and Business Critical tier instances.
-Support for Virtual Dedicated Cloud (VDC) instances is coming later.
+MCP for Aura is available for all Aura instances except AuraDS Enterprise.
+
+Virtual Dedicated Cloud (VDC) instances support Basic authentication only.
+See xref:#authentication[Authentication].
 ====
 
 [#enable-tool-authentication]
@@ -20,6 +22,20 @@ MCP for Aura requires *Tool authentication* to be enabled in the Aura console.
 +
 .Tool authentication (seamless) setting
 image::tool-authentication.png[Tool authentication setting]
+
+[#authentication]
+== Authentication
+
+Besides Aura sign-in (OAuth), you can connect with your database credentials by sending `Authorization: Basic <base64(username:password)>`. 
+This works on all tiers except AuraDS Enterprise.
+Aura does not store or inspect the credentials; the database validates them.
+IP allow lists and rate limits still apply. 
+Invalid credentials return `401`.
+
+On AuraDB Virtual Dedicated Cloud (VDC) instances, Basic is the only supported method:
+
+* Bearer tokens are rejected with `403` (`bearer_auth_not_supported`).
+* A missing or non-Basic `Authorization` header returns `401` with a `WWW-Authenticate: Basic` challenge.
 
 [#find-your-mcp-server-url]
 == Find your MCP server URL
