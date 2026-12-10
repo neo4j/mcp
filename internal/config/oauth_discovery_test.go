@@ -5,6 +5,9 @@ package config
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNormalizeBaseURL(t *testing.T) {
@@ -125,4 +128,42 @@ func TestLoadConfig_InvalidOAuthDiscoveryValues(t *testing.T) {
 			t.Error("expected an error for an invalid authorization server URL")
 		}
 	})
+}
+
+func TestLoadConfig_IncompleteOAuthDiscovery(t *testing.T) {
+	tests := []struct {
+		name      string
+		env       map[string]string
+		wantError string
+	}{
+		{
+			name:      "authorization server without public URL",
+			env:       map[string]string{"NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS": "https://auth.example.com/"},
+			wantError: "NEO4J_MCP_HTTP_PUBLIC_URL environment variable or --http-public-url flag is required when NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS is set",
+		},
+		{
+			name:      "public URL without authorization server",
+			env:       map[string]string{"NEO4J_MCP_HTTP_PUBLIC_URL": "https://mcp.example.com"},
+			wantError: "NEO4J_MCP_HTTP_PUBLIC_URL and NEO4J_MCP_HTTP_SCOPES only apply to OAuth discovery",
+		},
+		{
+			name:      "scopes without authorization server",
+			env:       map[string]string{"NEO4J_MCP_HTTP_SCOPES": "neo4j.read"},
+			wantError: "NEO4J_MCP_HTTP_PUBLIC_URL and NEO4J_MCP_HTTP_SCOPES only apply to OAuth discovery",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NEO4J_MCP_TRANSPORT_MODE", "http")
+			t.Setenv("NEO4J_MCP_HTTP_ALLOWED_URIS", "localhost:7687")
+			for key, value := range tt.env {
+				t.Setenv(key, value)
+			}
+
+			_, err := LoadConfig(nil)
+			require.Error(t, err)
+			assert.ErrorContains(t, err, tt.wantError)
+		})
+	}
 }

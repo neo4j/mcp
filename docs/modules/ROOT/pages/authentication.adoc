@@ -166,12 +166,13 @@ neo4j-mcp
 Write each issuer exactly as the authorization server publishes it in its metadata, including a trailing slash if it has one (Auth0 issuers do, for example `https://tenant.eu.auth0.com/`), because clients compare the issuer to the published value.
 Empty (the default) disables discovery.
 
+*NEO4J_MCP_HTTP_PUBLIC_URL (--http-public-url)*: externally visible base URL of the server, the one clients call.
+Required when discovery is on: the metadata URLs and the `resource` identifier are built from it, never from request headers.
+
 *NEO4J_MCP_HTTP_SCOPES (--http-scopes)*: comma-separated scopes advertised in the metadata document and in the `401` challenge.
 Optional.
 
-*NEO4J_MCP_HTTP_PUBLIC_URL (--http-public-url)*: externally visible base URL of the server.
-Set it when the server runs behind a proxy, so the metadata URLs and the `resource` identifier match what clients call.
-When unset, the server derives the base URL from each request (`X-Forwarded-Proto` is honoured).
+Setting the public URL or scopes without an authorization server is a startup error.
 
 === Metadata endpoints
 
@@ -210,6 +211,15 @@ WWW-Authenticate: Basic realm="Neo4j MCP Server"
 
 The Bearer challenge comes first so that clients which read only the first challenge still find the discovery parameters.
 Without discovery configured the order is unchanged: Basic first, then Bearer.
+
+When Neo4j rejects a bearer token (expired, or issued for someone else), the `401` carries `error="invalid_token"` (RFC 6750) along with the same discovery parameters, so clients obtain a new token:
+
+[source]
+----
+WWW-Authenticate: Bearer realm="Neo4j MCP Server", error="invalid_token", resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/db/neo4j/mcp", scope="neo4j.read neo4j.write"
+----
+
+Browser-based clients can read the challenge when CORS is enabled (`NEO4J_MCP_HTTP_ALLOWED_ORIGINS`): responses expose the `WWW-Authenticate` header.
 
 Bearer and Basic credentials keep working exactly as before: discovery is additive, and the server still forwards tokens to Neo4j rather than validating them itself.
 

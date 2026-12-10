@@ -53,7 +53,7 @@ func (s *Neo4jMCPServer) chainMiddleware(allowedOrigins []string, next http.Hand
 	}
 
 	if s.uriResolver != nil && s.driverRegistry != nil {
-		handler = neo4jDriverMiddleware(s.uriResolver, s.driverRegistry, authOpts.challengeFunc())(handler)
+		handler = neo4jDriverMiddleware(s.uriResolver, s.driverRegistry, authOpts)(handler)
 	}
 
 	handler = authMiddleware(authOpts)(handler)
@@ -120,7 +120,7 @@ func observabilityMiddleware() func(http.Handler) http.Handler {
 }
 
 // neo4jDriverMiddleware resolves the Neo4j bolt URI from the header
-func neo4jDriverMiddleware(resolver URIResolver, registry database.DriverRegistry, challenge authChallengeFunc) func(http.Handler) http.Handler {
+func neo4jDriverMiddleware(resolver URIResolver, registry database.DriverRegistry, authOpts authMiddlewareOptions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if raw := r.Header.Get(URIHeader); raw != "" {
@@ -167,15 +167,11 @@ func neo4jDriverMiddleware(resolver URIResolver, registry database.DriverRegistr
 						return
 					}
 
-					scheme := "Basic"
+					challenge := `Basic realm="Neo4j MCP Server"`
 					if _, isBearer := mcpcontext.GetBearerToken(r.Context()); isBearer {
-						scheme = "Bearer"
+						challenge = authOpts.bearerChallenge(r, "invalid_token")
 					}
-					if scheme == "Bearer" && challenge != nil {
-						w.Header().Set("WWW-Authenticate", challenge(r))
-					} else {
-						w.Header().Set("WWW-Authenticate", scheme+` realm="Neo4j MCP Server"`)
-					}
+					w.Header().Set("WWW-Authenticate", challenge)
 					rejectRequest(w, r, http.StatusUnauthorized, "invalid_credentials", "Unauthorized: invalid credentials")
 					return
 				}
@@ -209,33 +205,23 @@ type authMiddlewareOptions struct {
 	// UnauthenticatedMethods is an optional list of JSON-RPC method names (e.g. "ping")
 	// that are permitted without credentials.
 	UnauthenticatedMethods []string
-	// ResourceMetadataURL, when set, is advertised in the Bearer challenge as the RFC 9728
-	// resource_metadata parameter so clients can discover the authorization server.
+	// ResourceMetadataURL, when set, turns on OAuth discovery: it is advertised in the Bearer
+	// challenge as the RFC 9728 resource_metadata parameter.
 	ResourceMetadataURL func(*http.Request) string
 	// Scopes, when set, is advertised in the Bearer challenge.
 	Scopes []string
 }
 
-// challengeFunc returns the Bearer challenge builder when OAuth discovery is configured, or nil.
-func (o authMiddlewareOptions) challengeFunc() authChallengeFunc {
-	if o.ResourceMetadataURL == nil && len(o.Scopes) == 0 {
-		return nil
-	}
-
-	return o.bearerChallenge
-}
-
-// authChallengeFunc builds the WWW-Authenticate value for a 401 response.
-type authChallengeFunc func(*http.Request) string
-
 // bearerChallenge builds the Bearer WWW-Authenticate value, including OAuth discovery
-// parameters when they are configured.
-func (o authMiddlewareOptions) bearerChallenge(r *http.Request) string {
+// parameters when they are configured. errorCode is the RFC 6750 error code, empty when the
+// request carried no token.
+func (o authMiddlewareOptions) bearerChallenge(r *http.Request, errorCode string) string {
 	params := []string{`realm="Neo4j MCP Server"`}
+	if errorCode != "" {
+		params = append(params, fmt.Sprintf("error=%q", errorCode))
+	}
 	if o.ResourceMetadataURL != nil {
-		if url := o.ResourceMetadataURL(r); url != "" {
-			params = append(params, fmt.Sprintf("resource_metadata=%q", url))
-		}
+		params = append(params, fmt.Sprintf("resource_metadata=%q", o.ResourceMetadataURL(r)))
 	}
 	if len(o.Scopes) > 0 {
 		params = append(params, fmt.Sprintf("scope=%q", strings.Join(o.Scopes, " ")))
@@ -255,6 +241,7 @@ func (o authMiddlewareOptions) bearerChallenge(r *http.Request) string {
 func authMiddleware(opts authMiddlewareOptions) func(http.Handler) http.Handler {
 	headerName := opts.HeaderName
 	unauthenticatedMethods := opts.UnauthenticatedMethods
+	discoveryEnabled := opts.ResourceMetadataURL != nil
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
@@ -272,7 +259,7 @@ func authMiddleware(opts authMiddlewareOptions) func(http.Handler) http.Handler 
 				token = strings.TrimSpace(token)
 
 				if token == "" {
-					w.Header().Set("WWW-Authenticate", opts.bearerChallenge(r))
+					w.Header().Set("WWW-Authenticate", opts.bearerChallenge(r, ""))
 					rejectRequest(w, r, http.StatusUnauthorized, "empty_bearer", "Unauthorized: Bearer token is empty")
 					return
 				}
@@ -309,12 +296,12 @@ func authMiddleware(opts authMiddlewareOptions) func(http.Handler) http.Handler 
 
 				// When OAuth discovery is configured, advertise the Bearer challenge first: clients
 				// that only read the first challenge must still find the discovery parameters.
-				if opts.challengeFunc() != nil {
-					w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r))
+				if discoveryEnabled {
+					w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r, ""))
 					w.Header().Add("WWW-Authenticate", `Basic realm="Neo4j MCP Server"`)
 				} else {
 					w.Header().Add("WWW-Authenticate", `Basic realm="Neo4j MCP Server"`)
-					w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r))
+					w.Header().Add("WWW-Authenticate", opts.bearerChallenge(r, ""))
 				}
 				rejectRequest(w, r, http.StatusUnauthorized, "missing_auth", "Unauthorized: Basic or Bearer authentication required")
 				return
@@ -366,6 +353,8 @@ func corsMiddleware(allowedOrigins []string, authHeaderName string) func(http.Ha
 
 			w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", strings.Join(allowedHeaders, ", "))
+			// Browser clients read the 401 challenge to find the OAuth metadata; CORS hides it unless exposed.
+			w.Header().Set("Access-Control-Expose-Headers", "WWW-Authenticate")
 			w.Header().Set("Access-Control-Max-Age", corsMaxAgeSeconds)
 
 			// Handle preflight requests

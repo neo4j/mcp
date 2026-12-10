@@ -4,10 +4,17 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	db_mocks "github.com/neo4j/mcp/internal/database/mocks"
+	"github.com/neo4j/mcp/internal/mcpcontext"
+	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
+	"github.com/stretchr/testify/assert"
+	"go.uber.org/mock/gomock"
 )
 
 // discoveryAuthOptions returns auth middleware options advertising OAuth discovery.
@@ -97,20 +104,56 @@ func TestAuthMiddleware_EmptyBearerChallengeIncludesResourceMetadata(t *testing.
 	}
 }
 
-func TestAuthMiddleware_ChallengeOmitsEmptyResourceMetadataURL(t *testing.T) {
-	opts := authMiddlewareOptions{
-		HeaderName:          "Authorization",
-		ResourceMetadataURL: func(*http.Request) string { return "" },
+// rejectingDriverStub is a neo4j.Driver that rejects every credential, as Neo4j does for an
+// expired or foreign token. Any other Driver method panics (nil embedded interface).
+type rejectingDriverStub struct{ neo4j.Driver }
+
+func (rejectingDriverStub) VerifyAuthentication(context.Context, *neo4j.AuthToken) error {
+	return &neo4j.InvalidAuthenticationError{}
+}
+func (rejectingDriverStub) Close(context.Context) error { return nil }
+
+func TestNeo4jDriverMiddleware_InvalidCredentialsChallenge(t *testing.T) {
+	metadataURL := "https://mcp.example.com/.well-known/oauth-protected-resource/db/neo4j/mcp"
+	tests := []struct {
+		name          string
+		authOpts      authMiddlewareOptions
+		withAuth      func(context.Context) context.Context
+		wantChallenge string
+	}{
+		{
+			name:          "rejected bearer token with discovery advertises metadata and invalid_token",
+			authOpts:      discoveryAuthOptions(metadataURL, "neo4j.read"),
+			withAuth:      func(ctx context.Context) context.Context { return mcpcontext.WithBearerToken(ctx, "expired") },
+			wantChallenge: `Bearer realm="Neo4j MCP Server", error="invalid_token", resource_metadata="` + metadataURL + `", scope="neo4j.read"`,
+		},
+		{
+			name:          "rejected bearer token without discovery reports invalid_token only",
+			authOpts:      authMiddlewareOptions{},
+			withAuth:      func(ctx context.Context) context.Context { return mcpcontext.WithBearerToken(ctx, "expired") },
+			wantChallenge: `Bearer realm="Neo4j MCP Server", error="invalid_token"`,
+		},
+		{
+			name:          "rejected basic credentials keep the Basic challenge with discovery on",
+			authOpts:      discoveryAuthOptions(metadataURL, "neo4j.read"),
+			withAuth:      func(ctx context.Context) context.Context { return mcpcontext.WithBasicAuth(ctx, "user", "wrong") },
+			wantChallenge: `Basic realm="Neo4j MCP Server"`,
+		},
 	}
-	handler := authMiddleware(opts)(mockHandler())
 
-	req := httptest.NewRequest(http.MethodPost, "/db/neo4j/mcp", nil)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := db_mocks.NewMockDriverRegistry(gomock.NewController(t))
+			registry.EXPECT().GetDriver("bolt://localhost:7687").Return(rejectingDriverStub{}, nil)
+			handler := neo4jDriverMiddleware(&stubURIResolver{uri: "bolt://localhost:7687"}, registry, tt.authOpts)(mockHandler())
 
-	for _, challenge := range rec.Header().Values("WWW-Authenticate") {
-		if strings.Contains(challenge, "resource_metadata") {
-			t.Errorf("expected resource_metadata to be omitted when the URL is empty, got %q", challenge)
-		}
+			req := httptest.NewRequest(http.MethodPost, "/db/neo4j/mcp", nil)
+			req = req.WithContext(tt.withAuth(req.Context()))
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			assert.Equal(t, http.StatusUnauthorized, rec.Code)
+			assert.Equal(t, []string{tt.wantChallenge}, rec.Header().Values("WWW-Authenticate"))
+		})
 	}
 }

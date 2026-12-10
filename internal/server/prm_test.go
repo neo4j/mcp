@@ -83,23 +83,6 @@ func TestProtectedResourceMetadataHandler_PathInsertedForm(t *testing.T) {
 	}
 }
 
-func TestProtectedResourceMetadataHandler_DerivesBaseURLFromRequest(t *testing.T) {
-	srv := newPRMTestServer(t, &config.Config{
-		HTTPAuthorizationServers: []string{"https://auth.example.com"},
-	})
-
-	req := httptest.NewRequest(http.MethodGet, protectedResourceMetadataPath+"/db/neo4j/mcp", nil)
-	req.Host = "internal:8443"
-	req.Header.Set("X-Forwarded-Proto", "https")
-	rr := httptest.NewRecorder()
-	srv.newProtectedResourceMetadataHandler().ServeHTTP(rr, req)
-
-	metadata := decodeMetadata(t, rr)
-	if expected := "https://internal:8443/db/neo4j/mcp"; metadata.Resource != expected {
-		t.Errorf("resource: expected %q, got %q", expected, metadata.Resource)
-	}
-}
-
 func TestProtectedResourceMetadataHandler_RejectsUnknownPaths(t *testing.T) {
 	srv := newPRMTestServer(t, &config.Config{
 		HTTPPublicURL:            "https://mcp.example.com",
@@ -109,6 +92,8 @@ func TestProtectedResourceMetadataHandler_RejectsUnknownPaths(t *testing.T) {
 	for _, path := range []string{
 		protectedResourceMetadataPath + "/db/neo4j",
 		protectedResourceMetadataPath + "/not-a-database-path",
+		protectedResourceMetadataPath + "/db/ab/mcp",
+		protectedResourceMetadataPath + "/db/system/mcp",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		rr := httptest.NewRecorder()

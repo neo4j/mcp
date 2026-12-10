@@ -297,6 +297,9 @@ func TestCORSMiddleware_WildcardOrigin(t *testing.T) {
 	if rec.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Errorf("Expected Access-Control-Allow-Origin: *, got %q", rec.Header().Get("Access-Control-Allow-Origin"))
 	}
+
+	// Browser clients must be able to read the 401 challenge to find the OAuth metadata.
+	assert.Equal(t, "WWW-Authenticate", rec.Header().Get("Access-Control-Expose-Headers"))
 }
 
 func TestCORSMiddleware_SpecificOriginMatching(t *testing.T) {
@@ -912,7 +915,7 @@ func TestNeo4jDriverMiddleware_ErrorPaths(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			registry := db_mocks.NewMockDriverRegistry(gomock.NewController(t))
 			tt.setupRegistry(registry)
-			handler := neo4jDriverMiddleware(tt.resolver, registry, nil)(mockHandler())
+			handler := neo4jDriverMiddleware(tt.resolver, registry, authMiddlewareOptions{})(mockHandler())
 			req := httptest.NewRequest(http.MethodPost, "/db/neo4j/mcp", nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
@@ -925,7 +928,7 @@ func TestNeo4jDriverMiddleware_URINotAllowed(t *testing.T) {
 	allowed, err := config.ParseAllowedURIs("db.example.com")
 	require.NoError(t, err)
 	registry := db_mocks.NewMockDriverRegistry(gomock.NewController(t))
-	handler := neo4jDriverMiddleware(&HeaderURIResolver{allowed: allowed}, registry, nil)(mockHandler())
+	handler := neo4jDriverMiddleware(&HeaderURIResolver{allowed: allowed}, registry, authMiddlewareOptions{})(mockHandler())
 	req := httptest.NewRequest(http.MethodPost, "/db/neo4j/mcp", nil)
 	req.Header.Set(URIHeader, "bolt://10.0.0.5:22")
 	rec := httptest.NewRecorder()

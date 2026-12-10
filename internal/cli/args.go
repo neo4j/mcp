@@ -68,7 +68,7 @@ Optional Environment Variables:
   NEO4J_MCP_HTTP_TLS_KEY_FILE Path to TLS private key file (required when TLS is enabled)
   NEO4J_MCP_HTTP_AUTH_HEADER_NAME Name of the HTTP header to read auth credentials from (default: Authorization)
   NEO4J_MCP_HTTP_ALLOW_UNAUTHENTICATED_PING Allow unauthenticated ping health checks (default: false)
-  NEO4J_MCP_HTTP_PUBLIC_URL External base URL of this server, used to build OAuth discovery metadata (optional; derived from the request when unset)
+  NEO4J_MCP_HTTP_PUBLIC_URL External base URL of this server, used to build OAuth discovery metadata (required when NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS is set)
   NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS Comma-separated OAuth authorization server issuer URLs advertised via Protected Resource Metadata (optional; empty disables OAuth discovery)
   NEO4J_MCP_HTTP_SCOPES Comma-separated OAuth scopes advertised via Protected Resource Metadata and 401 challenges (optional)
   NEO4J_MCP_REQUEST_TIMEOUT Maximum duration for a single MCP request (default: 3m, maximum: 30m)

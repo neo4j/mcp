@@ -44,14 +44,14 @@ func (s *Neo4jMCPServer) newProtectedResourceMetadataHandler() http.Handler {
 // resourceForMetadataPath maps a metadata request path to the resource identifier it describes.
 // The boolean result is false when the path is not a metadata document this server serves.
 func (s *Neo4jMCPServer) resourceForMetadataPath(r *http.Request) (string, bool) {
-	base := s.publicBaseURL(r)
+	base := s.config.HTTPPublicURL
 	suffix := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, protectedResourceMetadataPath), "/")
 	if suffix == "" {
 		return base, true
 	}
 
 	database, err := parseMCPPath(suffix)
-	if err != nil {
+	if err != nil || !isValidDatabaseName(database) {
 		return "", false
 	}
 
@@ -61,34 +61,10 @@ func (s *Neo4jMCPServer) resourceForMetadataPath(r *http.Request) (string, bool)
 // resourceMetadataURL returns the path-inserted metadata URL for the MCP endpoint in the request,
 // falling back to the root document when the request path is not an MCP endpoint.
 func (s *Neo4jMCPServer) resourceMetadataURL(r *http.Request) string {
-	base := s.publicBaseURL(r)
+	base := s.config.HTTPPublicURL
 	if database, err := parseMCPPath(r.URL.Path); err == nil {
 		return base + protectedResourceMetadataPath + "/db/" + database + "/mcp"
 	}
 
 	return base + protectedResourceMetadataPath
-}
-
-// publicBaseURL is the externally visible base URL of this server: the configured public URL when
-// set, otherwise derived from the request (honouring X-Forwarded-Proto for reverse proxies).
-func (s *Neo4jMCPServer) publicBaseURL(r *http.Request) string {
-	if configured := strings.TrimRight(s.config.HTTPPublicURL, "/"); configured != "" {
-		return configured
-	}
-
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
-	}
-	if forwarded := r.Header.Get("X-Forwarded-Proto"); forwarded != "" {
-		if idx := strings.Index(forwarded, ","); idx >= 0 {
-			forwarded = forwarded[:idx]
-		}
-		switch proto := strings.ToLower(strings.TrimSpace(forwarded)); proto {
-		case "http", "https":
-			scheme = proto
-		}
-	}
-
-	return scheme + "://" + r.Host
 }

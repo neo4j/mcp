@@ -60,7 +60,7 @@ type Config struct {
 	HTTPTLSKeyFile           string        // Path to TLS private key file (required if HTTPTLSEnabled is true)
 	AuthHeaderName           string        // HTTP header name to read auth credentials from (default: "Authorization")
 	AllowUnauthenticatedPing bool          // If true, allows unauthenticated ping health checks in HTTP mode
-	HTTPPublicURL            string        // External base URL of this server, used to build OAuth discovery metadata URLs (optional; derived from the request when unset)
+	HTTPPublicURL            string        // External base URL of this server, used to build OAuth discovery metadata URLs (required when HTTPAuthorizationServers is set)
 	HTTPAuthorizationServers []string      // OAuth authorization server issuer identifiers advertised via Protected Resource Metadata (empty disables discovery)
 	HTTPOAuthScopes          []string      // OAuth scopes advertised via Protected Resource Metadata and in 401 challenges (optional)
 	RequestTimeout           time.Duration // Maximum duration for a single MCP request (default: 3m)
@@ -113,6 +113,9 @@ func (c *Config) Validate() error {
 		}
 		if len(c.HTTPAllowedURIs) == 0 {
 			return fmt.Errorf("NEO4J_MCP_HTTP_ALLOWED_URIS environment variable or --http-allowed-uris flag is required for HTTP transport mode; set it to a comma-separated list of host[:port] entries the server may connect to (e.g., *.databases.neo4j.io)")
+		}
+		if err := c.validateOAuthDiscovery(); err != nil {
+			return err
 		}
 	}
 
@@ -439,4 +442,19 @@ func ParseCommaSeparatedString(value string) []string {
 		}
 	}
 	return parts[:n]
+}
+
+// validateOAuthDiscovery checks that the OAuth discovery settings are complete: discovery needs the
+// public URL to build the resource identifier, and the public URL and scopes mean nothing without it.
+func (c *Config) validateOAuthDiscovery() error {
+	if len(c.HTTPAuthorizationServers) > 0 {
+		if c.HTTPPublicURL == "" {
+			return fmt.Errorf("NEO4J_MCP_HTTP_PUBLIC_URL environment variable or --http-public-url flag is required when NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS is set; set it to the URL clients use to reach this server (e.g., https://mcp.example.com)")
+		}
+		return nil
+	}
+	if c.HTTPPublicURL != "" || len(c.HTTPOAuthScopes) > 0 {
+		return fmt.Errorf("NEO4J_MCP_HTTP_PUBLIC_URL and NEO4J_MCP_HTTP_SCOPES only apply to OAuth discovery; set NEO4J_MCP_HTTP_AUTHORIZATION_SERVERS (or --http-authorization-servers) or unset them")
+	}
+	return nil
 }

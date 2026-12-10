@@ -156,7 +156,6 @@ func TestOAuthDiscoveryDisabledLeavesServerUnchanged(t *testing.T) {
 		HTTPHost:        "127.0.0.1",
 		HTTPPort:        strconv.Itoa(port),
 		HTTPAllowedURIs: testAllowedURIs(t),
-		HTTPPublicURL:   publicURL,
 	}
 
 	analyticsService := analytics.NewMockService(ctrl)
