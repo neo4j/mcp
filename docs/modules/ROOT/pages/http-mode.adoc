@@ -66,6 +66,7 @@ The header name can be changed with `NEO4J_MCP_HTTP_AUTH_HEADER_NAME` or `--http
 See xref:authentication.adoc[] for authentication details.
 
 If the authentication header is missing, the server returns `401`.
+Invalid credentials, such as a wrong Basic password or an invalid bearer token, also return `401`.
 You can selectively bypass authentication for `ping` with the server option documented in xref:http-configuration.adoc[HTTP configuration].
 
 == Optional request headers
@@ -136,6 +137,9 @@ X-Neo4j-MCP-Request-Timeout: 45s
 
 | `405`
 | The HTTP method is not `POST` or `OPTIONS`.
+
+| `502`
+| The server could not verify the credentials for a reason other than invalid credentials, for example because Neo4j is unreachable.
 |===
 
 Requirement checks for connectivity, query execution, and APOC run when the MCP handshake request (`initialize` or `server/discover`) is processed.

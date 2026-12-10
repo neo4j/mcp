@@ -200,6 +200,10 @@ Enable this only when the deployment platform requires it.
 - Check that credentials are properly base64 encoded: `echo -n "user:pass" | base64`
 - Ensure the authorization header format is: `Authorization: Basic BASE64_STRING`
 
+*502 Bad Gateway*
+
+- The server could not verify the credentials because of a problem other than invalid credentials, for example Neo4j is unreachable
+
 *Empty credentials error*
 
 - Both username and password must be non-empty
