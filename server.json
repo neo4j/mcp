@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/neo4j/mcp",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "neo4j-mcp-server",
-      "version": "2.1.2",
+      "version": "2.2.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
