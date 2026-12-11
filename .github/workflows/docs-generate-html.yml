@@ -1,0 +1,58 @@
+name: "Generate HTML"
+run-name: "Generate HTML from ${{ github.ref_name }} for ${{ inputs.publish-env }}"
+
+permissions:
+  contents: read
+
+# Builds, verifies and publishes HTML for the dev or prod environment.
+# Although this workflow has a workflow_dispatch, it should not be run manually. Instead, run the
+# docs-trigger-builds workflow to generate any publishable outputs.
+on:
+  workflow_dispatch:
+    inputs:
+      publish-env:
+        description: "The environment to publish to"
+        type: choice
+        required: true
+        options:
+        - dev
+        - prod
+
+jobs:
+
+  docs-build:
+    name: Generate HTML
+    uses: neo4j/docs-tools/.github/workflows/reusable-docs-build.yml@v2
+    with:
+      package-script: 'verify:publish'
+      build-ref: ${{ github.ref_name }}
+      fetch-depth: 0
+      publish-env: ${{ inputs.publish-env }}
+      docs-dir: 'docs'
+
+  docs-verify:
+    name: Verify HTML
+    needs: docs-build
+    uses: neo4j/docs-tools/.github/workflows/reusable-docs-verify.yml@v2
+    with:
+      failOnWarnings: true
+
+  # Hand off to docs-publish to publish the HTML.
+  publish-html:
+    name: Publish HTML
+    needs: docs-verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish to ${{ inputs.publish-env }}
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 #v4
+        with:
+          token: ${{ secrets.DOCS_DISPATCH_TOKEN }}
+          repository: neo4j/docs-publish
+          event-type: publish-html
+          client-payload: |-
+            {
+              "org": "${{ github.repository_owner }}",
+              "repo": "${{ github.event.repository.name }}",
+              "run_id": "${{ github.run_id }}",
+              "publish_env": "${{ inputs.publish-env }}"
+            }
