@@ -16,14 +16,14 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version: "stable"
+          go-version: "1.27.3" # matches build-and-test.yml; Renovate keeps this current
       - run: go install go.uber.org/mock/mockgen@latest
 
       - name: Get the latest version
         id: latest
         uses: miniscruff/changie-action@3223cb29b92a0972dedc864ace3da01e04780ae4 # v3
         with:
-          version: latest
+          version: v1.26.0 # renovate: changie
           args: latest
 
       - name: Add env vars

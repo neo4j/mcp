@@ -46,9 +46,9 @@ Required Environment Variables (STDIO mode):
   NEO4J_MCP_URI       Neo4j database URI
   NEO4J_MCP_USERNAME  Database username
   NEO4J_MCP_PASSWORD  Database password
+  NEO4J_MCP_DATABASE  Database name
 
 Optional Environment Variables:
-  NEO4J_MCP_DATABASE  Database name (default: neo4j)
   NEO4J_MCP_TELEMETRY Enable/disable telemetry (default: true)
   NEO4J_MCP_READ_ONLY Enable read-only mode (default: false)
   NEO4J_MCP_SCHEMA_SAMPLE_SIZE Number of nodes to sample for schema inference (default: 100)

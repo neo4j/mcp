@@ -13,6 +13,29 @@
     },
     "separateMajorMinor": true,
     "minimumReleaseAge": "3 days",
+    "customManagers": [
+        {
+            "customType": "regex",
+            "managerFilePatterns": ["\\.github/workflows/publish-mcp-registry\\.yml$"],
+            "matchStrings": ["modelcontextprotocol/registry/releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "modelcontextprotocol/registry"
+        },
+        {
+            "customType": "regex",
+            "managerFilePatterns": ["\\.github/workflows/[^/]+\\.yml$"],
+            "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+) # renovate: changie"],
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "miniscruff/changie"
+        },
+        {
+            "customType": "regex",
+            "managerFilePatterns": ["\\.github/workflows/[^/]+\\.yml$"],
+            "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+) # renovate: golangci-lint"],
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "golangci/golangci-lint"
+        }
+    ],
     "packageRules": [
         {
             "matchUpdateTypes": ["major"],
