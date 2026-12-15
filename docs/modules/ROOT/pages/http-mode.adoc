@@ -137,9 +137,6 @@ X-Neo4j-MCP-Request-Timeout: 45s
 
 | `405`
 | The HTTP method is not `POST` or `OPTIONS`.
-
-| `502`
-| The server could not verify the credentials for a reason other than invalid credentials, for example because Neo4j is unreachable.
 |===
 
 Requirement checks for connectivity, query execution, and APOC run when the MCP handshake request (`initialize` or `server/discover`) is processed.
