@@ -5,7 +5,7 @@
     "automerge": true,
     "major": {
         "automerge": false
-    },    
+    },
     "timezone": "Europe/London",
     "schedule": ["* 0-4 1,15 * *"],
     "vulnerabilityAlerts": {
@@ -13,6 +13,7 @@
     },
     "separateMajorMinor": true,
     "minimumReleaseAge": "3 days",
+    "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
     "customManagers": [
         {
             "customType": "regex",
