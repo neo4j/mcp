@@ -39,6 +39,10 @@
     ],
     "packageRules": [
         {
+            "matchUpdateTypes": ["digest", "pinDigest"],
+            "minimumReleaseAge": null
+        },
+        {
             "matchUpdateTypes": ["major"],
             "groupName": null
         },
