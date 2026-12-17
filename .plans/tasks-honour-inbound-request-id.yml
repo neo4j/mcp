@@ -1,0 +1,96 @@
+feature: honour-inbound-request-id
+prd: ./prd-honour-inbound-request-id.md
+created_at: 2026-10-26T17:05:07Z
+updated_at: 2026-10-26T17:05:07Z
+
+tasks:
+  - id: task-001
+    title: "Add RequestIDHeader constant and requestIDFromHeader helper with unit tests"
+    description: |
+      Add RequestIDHeader = "X-Request-Id" to internal/server/headers.go next to the other header constants.
+      Add requestIDFromHeader(r *http.Request) string to internal/server/middleware_helpers.go: return the
+      header value when it is non-empty, otherwise uuid.NewString() (REQ-F-001, REQ-F-002, REQ-F-003, REQ-F-006).
+      There is no length or character validation, the value is used as sent.
+    status: completed
+    dependencies: []
+    acceptance_criteria:
+      - "headers.go defines RequestIDHeader = \"X-Request-Id\" and tests reference the constant, not the string"
+      - "requestIDFromHeader returns a short ID, an ID with . _ : - / punctuation, and a 500-character ID unchanged"
+      - "A missing header and an empty header both return a value that uuid.Parse accepts"
+      - "With two X-Request-Id header values the first one is returned"
+      - "A table test in middleware_helpers_test.go covers all of the above and go test ./internal/server passes"
+    completed_at: 2026-10-27T14:34:36Z
+
+  - id: task-002
+    title: "Use requestIDFromHeader in observabilityMiddleware and extend its test"
+    description: |
+      Replace the unconditional mcpcontext.WithRequestID(r.Context(), uuid.NewString()) in observabilityMiddleware
+      (internal/server/middleware.go) with a call to requestIDFromHeader(r). Remove the uuid import from
+      middleware.go if it is no longer used. Extend TestObservabilityMiddleware, which today only checks status and
+      body, with a handler that records mcpcontext.GetRequestID(r.Context()) (REQ-F-005, REQ-NF-002).
+    status: completed
+    dependencies:
+      - task-001
+    acceptance_criteria:
+      - "observabilityMiddleware stores the ID returned by requestIDFromHeader on the request context"
+      - "A request with X-Request-Id: abc-123 reaches the wrapped handler with GetRequestID == abc-123"
+      - "Two requests without the header get two different IDs, and two with the same header get the same ID"
+      - "Response status and body are unchanged and the middleware sets no new response headers"
+      - "go build ./... and go test ./internal/server pass"
+    completed_at: 2026-10-27T14:40:00Z
+
+  - id: task-003
+    title: "Test that request_id is logged and carried through the full middleware chain"
+    description: |
+      Add tests that capture slog output with a test handler. Assert that the "request completed" line carries
+      request_id equal to the inbound header, and that a request rejected by authMiddleware with a 401 (sent through
+      chainMiddleware with an X-Request-Id) logs the "request rejected" line with the same request_id (REQ-F-004,
+      REQ-F-005, REQ-NF-003). Add a JSON-handler case with an ID containing quotes to confirm the log line stays
+      well-formed. Restore the default slog logger in test cleanup.
+    status: completed
+    dependencies:
+      - task-002
+    acceptance_criteria:
+      - "The \"request completed\" log record has request_id equal to the inbound X-Request-Id"
+      - "A 401 from chainMiddleware logs \"request rejected\" with request_id equal to the inbound X-Request-Id"
+      - "An ID containing quotes is logged intact and the JSON log line still parses"
+      - "The tests restore the previous slog default and do not leak into other tests"
+    completed_at: 2026-10-27T14:38:27Z
+
+  - id: task-004
+    title: "Verify Go's HTTP server refuses control characters in X-Request-Id"
+    description: |
+      The PRD relies on Go's HTTP server rejecting header values with newlines or other control characters before
+      the handler runs, and says to verify it with a test instead of assuming it. Start an httptest server wrapping
+      observabilityMiddleware and send a raw request over a TCP connection whose X-Request-Id contains a bare newline
+      or control character. Document the observed behaviour in the test, and if the server does NOT reject it,
+      stop and report it instead of adding validation, because validation is a stated non-goal.
+    status: completed
+    dependencies:
+      - task-002
+    acceptance_criteria:
+      - "A test sends a raw request with a control character in X-Request-Id to a real httptest server"
+      - "The test asserts the observed outcome (for example a 400 response or a closed connection) and the handler is not reached with that value"
+      - "If the server accepts the value, the task is stopped and the finding reported, with no validation code added"
+      - "go test ./internal/server passes"
+    completed_at: 2026-10-27T14:45:00Z
+
+  - id: task-005
+    title: "Add README note and changie fragment, then run final checks"
+    description: |
+      Add a short README.md note that in HTTP mode the server uses the inbound X-Request-Id header as request_id in
+      its logs, falls back to a generated UUID when it is missing or empty, and that request_id is a caller
+      correlation ID that may repeat (the README links to the external docs for config and has no logging section,
+      so keep it brief). Add a Minor changie fragment under .changes/unreleased/ using the wording in the PRD
+      Release section. Run the final checks from CONTRIBUTING.md (REQ-NF-004).
+    status: completed
+    dependencies:
+      - task-003
+      - task-004
+    acceptance_criteria:
+      - "README.md has a short note on the X-Request-Id header and the request_id field, including that it may repeat"
+      - "A Minor changie fragment exists in .changes/unreleased/ with the PRD release wording"
+      - "go test ./... -cover passes"
+      - "gofmt -l . lists none of the files changed by this feature"
+      - "go vet ./... passes"
+    completed_at: 2026-10-27T14:41:25Z
