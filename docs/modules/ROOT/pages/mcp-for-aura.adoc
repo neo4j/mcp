@@ -31,11 +31,6 @@ Aura does not store or inspect the credentials; the database validates them.
 IP allow lists and rate limits still apply. 
 Invalid credentials return `401`.
 
-On AuraDB Virtual Dedicated Cloud (VDC) instances, Basic is the only supported method:
-
-* Bearer tokens are rejected with `403` (`bearer_auth_not_supported`).
-* A missing or non-Basic `Authorization` header returns `401` with a `WWW-Authenticate: Basic` challenge.
-
 [#find-your-mcp-server-url]
 == Find your MCP server URL
 
