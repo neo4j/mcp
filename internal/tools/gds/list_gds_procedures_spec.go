@@ -21,7 +21,7 @@ func ListGDSProceduresSpec() *mcp.Tool {
 			"Functions can be used in any Cypher expression with either tool. " +
 			"Use .mutate when chaining multiple algorithms: it writes results into the session or in-memory graph so the next algorithm can build on them (for example, run PageRank with mutate, then a node embedding algorithm). " +
 			"Use .stream to read results directly, .write to persist them to the database, and .stats only when a statistical summary is needed; use gds.listProgress to inspect running jobs. " +
-			"When GDS session procedures are available (gds.session.*), plan the work in this order: estimate memory with gds.session.estimate, create a session with gds.session.getOrCreate, project the graph, run algorithms, write results back, then delete the session with gds.session.delete to free resources. " +
+			"When GDS session procedures are available (gds.session.*), plan the work in this order: estimate memory with gds.session.estimate, create a session with gds.session.getOrCreate using the recommended size, project the graph, run all related algorithms in that one session (sessions bill per minute with a 10-minute minimum), write results back, then delete the session with gds.session.delete to free resources. " +
 			"An empty response indicates that GDS is not installed and the user should be told to install it. " +
 			"Remember to use unique names for graph data science projections to avoid collisions and to drop them afterwards to save memory. " +
 			"You must always tell the user the procedure or function you will use.",
