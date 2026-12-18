@@ -80,6 +80,7 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.graph.list",
 			"gds.graph.drop",
 			"gds.graph.exists",
+			"gds.graph.generate",
 			"gds.graph.sample.rwr",
 			"gds.graph.sample.cnarw",
 			"gds.model.list",
@@ -127,7 +128,7 @@ func TestListGdsProcedures(t *testing.T) {
 			}
 		}
 	})
-	t.Run("excludes denied suffixes and names", func(t *testing.T) {
+	t.Run("excludes deprecated, denied and non-curated procedures", func(t *testing.T) {
 		forbiddenExact := []string{
 			"gds.pageRank.stats",
 			"gds.pageRank.mutate",
@@ -143,10 +144,39 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.beta.pipeline.nodeClassification.predict.mutate",
 			"gds.beta.pipeline.nodeClassification.predict.write",
 			"gds.aura.api.credentials",
+			"gds.beta.listProgress",
+			"gds.graph.deleteRelationships",
 		}
 		for _, name := range forbiddenExact {
 			if names[name] {
 				t.Errorf("Expected %s to be excluded from listing", name)
+			}
+		}
+		deprecatedStreamNames := []string{
+			"gds.alpha.allShortestPaths.stream",
+			"gds.alpha.closeness.harmonic.stream",
+			"gds.alpha.conductance.stream",
+			"gds.alpha.knn.filtered.stream",
+			"gds.alpha.maxkcut.stream",
+			"gds.alpha.modularity.stream",
+			"gds.alpha.nodeSimilarity.filtered.stream",
+			"gds.alpha.scaleProperties.stream",
+			"gds.alpha.scc.stream",
+			"gds.alpha.sllpa.stream",
+			"gds.beta.closeness.stream",
+			"gds.beta.graph.relationships.stream",
+			"gds.beta.hashgnn.stream",
+			"gds.beta.k1coloring.stream",
+			"gds.beta.kmeans.stream",
+			"gds.beta.leiden.stream",
+			"gds.beta.modularityOptimization.stream",
+			"gds.beta.node2vec.stream",
+			"gds.beta.spanningTree.stream",
+			"gds.beta.steinerTree.stream",
+		}
+		for _, name := range deprecatedStreamNames {
+			if names[name] {
+				t.Errorf("Expected deprecated procedure %s to be excluded from listing", name)
 			}
 		}
 		for _, denied := range gds.GdsProcNameDenyList {
@@ -158,6 +188,11 @@ func TestListGdsProcedures(t *testing.T) {
 			for _, suffix := range gds.GdsProcSuffixDenyList {
 				if strings.HasSuffix(name, suffix) && name != "gds.session.estimate" {
 					t.Errorf("Expected no %s procedures, found: %s", suffix, name)
+				}
+			}
+			for _, prefix := range gds.GdsProcPrefixDenyList {
+				if strings.HasPrefix(name, prefix) {
+					t.Errorf("Expected no %s procedures, found: %s", prefix, name)
 				}
 			}
 		}

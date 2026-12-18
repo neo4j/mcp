@@ -18,9 +18,11 @@ import (
 // discovery queries the two SHOW commands directly to get execution modes. They
 // cannot be UNIONed: composable SHOW requires 2026.05+, AuraDB 5.26 LTS rejects it.
 const ListGdsProceduresQuery = `
-SHOW PROCEDURES YIELD name, description, signature, mode
+SHOW PROCEDURES YIELD name, description, signature, mode, isDeprecated
 WHERE name STARTS WITH 'gds.'
+  AND NOT isDeprecated
   AND (name = 'gds.session.estimate' OR NOT any(s IN $deniedSuffixes WHERE name ENDS WITH s))
+  AND NOT any(p IN $deniedPrefixes WHERE name STARTS WITH p)
   AND NOT name IN $deniedProcs
 RETURN name, description, signature, mode
 ORDER BY name`
@@ -38,19 +40,33 @@ ORDER BY name`
 // GdsProcSuffixDenyList excludes non-stream algorithm modes and estimates.
 var GdsProcSuffixDenyList = []string{".stats", ".mutate", ".write", ".estimate"}
 
-// GdsProcNameDenyList excludes non-actionable, internal and plugin-only procedures.
+// GdsProcPrefixDenyList excludes internal and non-user-facing procedure families.
+var GdsProcPrefixDenyList = []string{
+	"gds.features.",
+	"gds.internal.",
+	"gds.test.",
+	"gds.debug.",
+	"gds.memory.",
+	"gds.license.",
+}
+
+// GdsProcNameDenyList excludes remaining internal, maintenance and plugin-only procedures.
 var GdsProcNameDenyList = []string{
 	"gds.version",
 	"gds.list",
-	"gds.graph.project.cypher",
 	"gds.graph.export",
 	"gds.graph.export.csv",
 	"gds.backup",
 	"gds.restore",
-	"gds.debug.arrow",
-	"gds.debug.sysInfo",
-	"gds.license.state",
 	"gds.splitRelationships",
+	"gds.session.dbms.protocol.version",
+	"gds.beta.graphSage.train",
+	"gds.graph.nodeProperties.drop",
+	"gds.graph.relationships.drop",
+	"gds.graph.relationships.indexInverse",
+	"gds.graph.relationships.toUndirected",
+	"gds.graph.graphProperty.drop",
+	"gds.triangles",
 	"gds.config.defaults.list",
 	"gds.config.defaults.set",
 	"gds.config.limits.list",
@@ -63,6 +79,7 @@ var GdsProcNameDenyList = []string{
 func ProcDenyParams() map[string]any {
 	return map[string]any{
 		"deniedSuffixes": GdsProcSuffixDenyList,
+		"deniedPrefixes": GdsProcPrefixDenyList,
 		"deniedProcs":    GdsProcNameDenyList,
 	}
 }
