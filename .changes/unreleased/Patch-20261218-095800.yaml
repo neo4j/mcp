@@ -1,0 +1,4 @@
+kind: Patch
+body: |
+  `list-gds-procedures` now works on instances without the embedded GDS plugin, such as AuraDB instances with Aura Graph Analytics: it lists `gds.*` procedures and functions via `SHOW PROCEDURES`/`SHOW FUNCTIONS`, includes all execution modes (not only `*.stream`) plus estimates, and reports each procedure's `mode` so clients know whether `read-cypher` or `write-cypher` can call it. An empty response means GDS is not installed.
+time: 2026-12-18T09:58:00+00:00
