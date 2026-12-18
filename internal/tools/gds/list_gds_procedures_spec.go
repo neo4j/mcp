@@ -18,7 +18,7 @@ func ListGDSProceduresSpec() *mcp.Tool {
 			"GDS helps you with centrality, community detection, similarity, path finding, and identifying dependencies between nodes. " +
 			"Not being listed does not mean a procedure is unavailable: every algorithm also has .stats, .mutate and .write modes that are not included here; see https://neo4j.com/docs/graph-data-science/current/common-usage/running-algos/ for all execution modes and the full surface. " +
 			"Each procedure reports its execution mode: use read-cypher for procedures with mode READ, and write-cypher for every other mode (WRITE, SCHEMA, DBMS, ADMIN, DEFAULT). " +
-			"Functions report mode null and can be used in any Cypher expression with either tool. " +
+			"Functions can be used in any Cypher expression with either tool. " +
 			"Use .mutate when chaining multiple algorithms: it writes results into the session or in-memory graph so the next algorithm can build on them (for example, run PageRank with mutate, then a node embedding algorithm). " +
 			"Use .stream to read results directly, .write to persist them to the database, and .stats only when a statistical summary is needed; use gds.listProgress to inspect running jobs. " +
 			"When GDS session procedures are available (gds.session.*), plan the work in this order: estimate memory with gds.session.estimate, create a session with gds.session.getOrCreate, project the graph, run algorithms, write results back, then delete the session with gds.session.delete to free resources. " +

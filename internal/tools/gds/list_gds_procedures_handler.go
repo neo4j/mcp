@@ -15,43 +15,17 @@ import (
 )
 
 // gds.list() wraps SHOW PROCEDURES + SHOW FUNCTIONS but has no mode column, so
-// discovery queries the two SHOW commands directly to get execution modes and
-// keep the listing to the curated surface the model can act on. They cannot be
-// UNIONed: composable SHOW requires 2026.05+, AuraDB 5.26 LTS rejects it.
-const listGdsProceduresQuery = `
+// discovery queries the two SHOW commands directly to get execution modes. They
+// cannot be UNIONed: composable SHOW requires 2026.05+, AuraDB 5.26 LTS rejects it.
+const ListGdsProceduresQuery = `
 SHOW PROCEDURES YIELD name, description, signature, mode
 WHERE name STARTS WITH 'gds.'
-  AND (name STARTS WITH 'gds.session.' OR NOT name ENDS WITH '.estimate')
-  AND (
-    name STARTS WITH 'gds.session.'
-    OR name STARTS WITH 'gds.model.'
-    OR name STARTS WITH 'gds.beta.pipeline.nodeClassification.'
-    OR name STARTS WITH 'gds.beta.pipeline.linkPrediction.'
-    OR name STARTS WITH 'gds.alpha.pipeline.nodeRegression.'
-    OR name ENDS WITH '.stream'
-    OR name IN [
-      'gds.graph.project',
-      'gds.graph.list',
-      'gds.graph.drop',
-      'gds.graph.exists',
-      'gds.graph.sample.rwr',
-      'gds.graph.sample.cnarw',
-      'gds.pipeline.list',
-      'gds.pipeline.exists',
-      'gds.pipeline.drop',
-      'gds.alpha.pipeline.nodeClassification.addMLP',
-      'gds.alpha.pipeline.nodeClassification.configureAutoTuning',
-      'gds.alpha.pipeline.linkPrediction.addMLP',
-      'gds.alpha.pipeline.linkPrediction.configureAutoTuning',
-      'gds.graphSage.supervised.train',
-      'gds.graphSage.unsupervised.train',
-      'gds.listProgress'
-    ]
-  )
+  AND (name = 'gds.session.estimate' OR NOT any(s IN $deniedSuffixes WHERE name ENDS WITH s))
+  AND NOT name IN $deniedProcs
 RETURN name, description, signature, mode
 ORDER BY name`
 
-const listGdsFunctionsQuery = `
+const ListGdsFunctionsQuery = `
 SHOW FUNCTIONS YIELD name, description, signature
 WHERE name IN [
   'gds.graph.project',
@@ -60,6 +34,38 @@ WHERE name IN [
 ]
 RETURN name, description, signature, null AS mode
 ORDER BY name`
+
+// GdsProcSuffixDenyList excludes non-stream algorithm modes and estimates.
+var GdsProcSuffixDenyList = []string{".stats", ".mutate", ".write", ".estimate"}
+
+// GdsProcNameDenyList excludes non-actionable, internal and plugin-only procedures.
+var GdsProcNameDenyList = []string{
+	"gds.version",
+	"gds.list",
+	"gds.graph.project.cypher",
+	"gds.graph.export",
+	"gds.graph.export.csv",
+	"gds.backup",
+	"gds.restore",
+	"gds.debug.arrow",
+	"gds.debug.sysInfo",
+	"gds.license.state",
+	"gds.splitRelationships",
+	"gds.config.defaults.list",
+	"gds.config.defaults.set",
+	"gds.config.limits.list",
+	"gds.config.limits.set",
+	"gds.systemMonitor",
+	"gds.userLog",
+}
+
+// ProcDenyParams builds the query parameters for ListGdsProceduresQuery.
+func ProcDenyParams() map[string]any {
+	return map[string]any{
+		"deniedSuffixes": GdsProcSuffixDenyList,
+		"deniedProcs":    GdsProcNameDenyList,
+	}
+}
 
 func ListGdsProceduresHandler(deps *tools.ToolDependencies) mcp.ToolHandlerFor[struct{}, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
@@ -74,13 +80,13 @@ func handleListGdsProcedures(ctx context.Context, deps *tools.ToolDependencies) 
 		return tools.NewToolErrorResult(errMessage), nil, nil
 	}
 
-	procRecords, err := deps.DBService.ExecuteReadQuery(ctx, listGdsProceduresQuery, nil)
+	procRecords, err := deps.DBService.ExecuteReadQuery(ctx, ListGdsProceduresQuery, ProcDenyParams())
 	if err != nil {
 		slog.Error("failed to list gds procedures", database.ErrorLogAttrs(err)...)
 		return tools.NewToolErrorResult(fmt.Sprintf("failed to list GDS procedures: %v", err)), nil, nil
 	}
 
-	funcRecords, err := deps.DBService.ExecuteReadQuery(ctx, listGdsFunctionsQuery, nil)
+	funcRecords, err := deps.DBService.ExecuteReadQuery(ctx, ListGdsFunctionsQuery, nil)
 	if err != nil {
 		slog.Error("failed to list gds functions", database.ErrorLogAttrs(err)...)
 		return tools.NewToolErrorResult(fmt.Sprintf("failed to list GDS functions: %v", err)), nil, nil

@@ -18,49 +18,6 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
-const wantProcsQuery = `
-SHOW PROCEDURES YIELD name, description, signature, mode
-WHERE name STARTS WITH 'gds.'
-  AND (name STARTS WITH 'gds.session.' OR NOT name ENDS WITH '.estimate')
-  AND (
-    name STARTS WITH 'gds.session.'
-    OR name STARTS WITH 'gds.model.'
-    OR name STARTS WITH 'gds.beta.pipeline.nodeClassification.'
-    OR name STARTS WITH 'gds.beta.pipeline.linkPrediction.'
-    OR name STARTS WITH 'gds.alpha.pipeline.nodeRegression.'
-    OR name ENDS WITH '.stream'
-    OR name IN [
-      'gds.graph.project',
-      'gds.graph.list',
-      'gds.graph.drop',
-      'gds.graph.exists',
-      'gds.graph.sample.rwr',
-      'gds.graph.sample.cnarw',
-      'gds.pipeline.list',
-      'gds.pipeline.exists',
-      'gds.pipeline.drop',
-      'gds.alpha.pipeline.nodeClassification.addMLP',
-      'gds.alpha.pipeline.nodeClassification.configureAutoTuning',
-      'gds.alpha.pipeline.linkPrediction.addMLP',
-      'gds.alpha.pipeline.linkPrediction.configureAutoTuning',
-      'gds.graphSage.supervised.train',
-      'gds.graphSage.unsupervised.train',
-      'gds.listProgress'
-    ]
-  )
-RETURN name, description, signature, mode
-ORDER BY name`
-
-const wantFuncsQuery = `
-SHOW FUNCTIONS YIELD name, description, signature
-WHERE name IN [
-  'gds.graph.project',
-  'gds.graph.sessionInfo',
-  'gds.util.asNode'
-]
-RETURN name, description, signature, null AS mode
-ORDER BY name`
-
 func TestListGdsProceduresHandler(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
@@ -103,8 +60,8 @@ func TestListGdsProceduresHandler(t *testing.T) {
 				Values: []any{"gds.util.asNode", "Resolve a node", "gds.util.asNode(nodeId :: INTEGER) :: NODE", nil},
 			},
 		}
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantProcsQuery, gomock.Nil()).Return(procRecords, nil)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantFuncsQuery, gomock.Nil()).Return(funcRecords, nil)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsProceduresQuery, gds.ProcDenyParams()).Return(procRecords, nil)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsFunctionsQuery, gomock.Nil()).Return(funcRecords, nil)
 		mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).DoAndReturn(func(records []*neo4j.Record) (string, error) {
 			require.Len(t, records, 8)
 			for _, record := range records {
@@ -136,8 +93,8 @@ func TestListGdsProceduresHandler(t *testing.T) {
 
 	t.Run("GDS not installed yields an empty success, not an error", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantProcsQuery, gomock.Nil()).Return([]*neo4j.Record{}, nil)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantFuncsQuery, gomock.Nil()).Return([]*neo4j.Record{}, nil)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsProceduresQuery, gds.ProcDenyParams()).Return([]*neo4j.Record{}, nil)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsFunctionsQuery, gomock.Nil()).Return([]*neo4j.Record{}, nil)
 		mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).Return("[]", nil)
 
 		deps := &tools.ToolDependencies{
@@ -156,7 +113,7 @@ func TestListGdsProceduresHandler(t *testing.T) {
 
 	t.Run("procedures query execution failure", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantProcsQuery, gomock.Nil()).Return(nil, errors.New("Invalid Cypher"))
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsProceduresQuery, gds.ProcDenyParams()).Return(nil, errors.New("Invalid Cypher"))
 
 		deps := &tools.ToolDependencies{
 			DBService: mockDB,
@@ -174,8 +131,8 @@ func TestListGdsProceduresHandler(t *testing.T) {
 
 	t.Run("functions query execution failure", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantProcsQuery, gomock.Nil()).Return([]*neo4j.Record{}, nil)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantFuncsQuery, gomock.Nil()).Return(nil, errors.New("Invalid Cypher"))
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsProceduresQuery, gds.ProcDenyParams()).Return([]*neo4j.Record{}, nil)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsFunctionsQuery, gomock.Nil()).Return(nil, errors.New("Invalid Cypher"))
 
 		deps := &tools.ToolDependencies{
 			DBService: mockDB,
@@ -208,8 +165,8 @@ func TestListGdsProceduresHandler(t *testing.T) {
 
 	t.Run("JSON formatting failure", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantProcsQuery, gomock.Nil()).Return([]*neo4j.Record{}, nil)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantFuncsQuery, gomock.Nil()).Return([]*neo4j.Record{}, nil)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsProceduresQuery, gds.ProcDenyParams()).Return([]*neo4j.Record{}, nil)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gds.ListGdsFunctionsQuery, gomock.Nil()).Return([]*neo4j.Record{}, nil)
 		mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).Return("", errors.New("JSON marshaling failed"))
 
 		deps := &tools.ToolDependencies{

@@ -69,7 +69,7 @@ func TestListGdsProcedures(t *testing.T) {
 			}
 		}
 	})
-	t.Run("includes the curated procedure surface", func(t *testing.T) {
+	t.Run("includes curated procedures and pipeline construction", func(t *testing.T) {
 		expectedProcedures := []string{
 			"gds.betweenness.stream",
 			"gds.degree.stream",
@@ -93,8 +93,11 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.pipeline.exists",
 			"gds.pipeline.drop",
 			"gds.beta.pipeline.nodeClassification.create",
+			"gds.beta.pipeline.nodeClassification.addNodeProperty",
 			"gds.beta.pipeline.linkPrediction.create",
+			"gds.beta.pipeline.linkPrediction.addFeature",
 			"gds.alpha.pipeline.nodeRegression.create",
+			"gds.alpha.pipeline.nodeRegression.addLinearRegression",
 			"gds.alpha.pipeline.nodeClassification.addMLP",
 			"gds.alpha.pipeline.nodeClassification.configureAutoTuning",
 			"gds.alpha.pipeline.linkPrediction.addMLP",
@@ -124,7 +127,7 @@ func TestListGdsProcedures(t *testing.T) {
 			}
 		}
 	})
-	t.Run("excludes non-curated procedures", func(t *testing.T) {
+	t.Run("excludes denied suffixes and names", func(t *testing.T) {
 		forbiddenExact := []string{
 			"gds.pageRank.stats",
 			"gds.pageRank.mutate",
@@ -135,8 +138,10 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.graph.project.cypher.estimate",
 			"gds.graph.sample.cnarw.estimate",
 			"gds.graph.sample.rwr.estimate",
-			"gds.version",
-			"gds.list",
+			"gds.alpha.pipeline.nodeRegression.predict.mutate",
+			"gds.beta.pipeline.linkPrediction.predict.mutate",
+			"gds.beta.pipeline.nodeClassification.predict.mutate",
+			"gds.beta.pipeline.nodeClassification.predict.write",
 			"gds.aura.api.credentials",
 		}
 		for _, name := range forbiddenExact {
@@ -144,25 +149,15 @@ func TestListGdsProcedures(t *testing.T) {
 				t.Errorf("Expected %s to be excluded from listing", name)
 			}
 		}
+		for _, denied := range gds.GdsProcNameDenyList {
+			if names[denied] {
+				t.Errorf("Expected denied procedure %s to be excluded from listing", denied)
+			}
+		}
 		for name := range names {
-			if strings.HasSuffix(name, ".estimate") && !strings.HasPrefix(name, "gds.session.") {
-				t.Errorf("Expected no estimate procedures, found: %s", name)
-			}
-			if strings.HasPrefix(name, "gds.graph.export") {
-				t.Errorf("Expected no export procedures, found: %s", name)
-			}
-			for _, fragment := range []string{"sysInfo", "license", "backup", "restore", "splitRelationships"} {
-				if strings.Contains(name, fragment) {
-					t.Errorf("Expected no %s procedures, found: %s", fragment, name)
-				}
-			}
-			if !strings.HasPrefix(name, "gds.beta.pipeline.nodeClassification.") &&
-				!strings.HasPrefix(name, "gds.beta.pipeline.linkPrediction.") &&
-				!strings.HasPrefix(name, "gds.alpha.pipeline.nodeRegression.") {
-				for _, suffix := range []string{".stats", ".mutate", ".write"} {
-					if strings.HasSuffix(name, suffix) {
-						t.Errorf("Expected no %s algorithm procedures, found: %s", suffix, name)
-					}
+			for _, suffix := range gds.GdsProcSuffixDenyList {
+				if strings.HasSuffix(name, suffix) && name != "gds.session.estimate" {
+					t.Errorf("Expected no %s procedures, found: %s", suffix, name)
 				}
 			}
 		}
