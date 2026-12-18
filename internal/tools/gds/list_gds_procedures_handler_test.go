@@ -21,12 +21,43 @@ import (
 const wantProcsQuery = `
 SHOW PROCEDURES YIELD name, description, signature, mode
 WHERE name STARTS WITH 'gds.'
+  AND (name STARTS WITH 'gds.session.' OR NOT name ENDS WITH '.estimate')
+  AND (
+    name STARTS WITH 'gds.session.'
+    OR name STARTS WITH 'gds.model.'
+    OR name STARTS WITH 'gds.beta.pipeline.nodeClassification.'
+    OR name STARTS WITH 'gds.beta.pipeline.linkPrediction.'
+    OR name STARTS WITH 'gds.alpha.pipeline.nodeRegression.'
+    OR name ENDS WITH '.stream'
+    OR name IN [
+      'gds.graph.project',
+      'gds.graph.list',
+      'gds.graph.drop',
+      'gds.graph.exists',
+      'gds.graph.sample.rwr',
+      'gds.graph.sample.cnarw',
+      'gds.pipeline.list',
+      'gds.pipeline.exists',
+      'gds.pipeline.drop',
+      'gds.alpha.pipeline.nodeClassification.addMLP',
+      'gds.alpha.pipeline.nodeClassification.configureAutoTuning',
+      'gds.alpha.pipeline.linkPrediction.addMLP',
+      'gds.alpha.pipeline.linkPrediction.configureAutoTuning',
+      'gds.graphSage.supervised.train',
+      'gds.graphSage.unsupervised.train',
+      'gds.listProgress'
+    ]
+  )
 RETURN name, description, signature, mode
 ORDER BY name`
 
 const wantFuncsQuery = `
 SHOW FUNCTIONS YIELD name, description, signature
-WHERE name STARTS WITH 'gds.'
+WHERE name IN [
+  'gds.graph.project',
+  'gds.graph.sessionInfo',
+  'gds.util.asNode'
+]
 RETURN name, description, signature, null AS mode
 ORDER BY name`
 
@@ -39,28 +70,53 @@ func TestListGdsProceduresHandler(t *testing.T) {
 		procRecords := []*neo4j.Record{
 			{
 				Keys:   []string{"name", "description", "signature", "mode"},
+				Values: []any{"gds.graph.project", "Project a graph", "gds.graph.project(graphName :: STRING) :: ...", "READ"},
+			},
+			{
+				Keys:   []string{"name", "description", "signature", "mode"},
+				Values: []any{"gds.listProgress", "List running jobs", "gds.listProgress() :: ...", "DEFAULT"},
+			},
+			{
+				Keys:   []string{"name", "description", "signature", "mode"},
 				Values: []any{"gds.pageRank.stream", "PageRank", "gds.pageRank.stream(graphName :: STRING) :: ...", "READ"},
 			},
 			{
 				Keys:   []string{"name", "description", "signature", "mode"},
-				Values: []any{"gds.session.estimate", "Estimate", "gds.session.estimate(query :: STRING) :: ...", "READ"},
+				Values: []any{"gds.session.estimate", "Estimate session size", "gds.session.estimate(query :: STRING) :: ...", "READ"},
+			},
+			{
+				Keys:   []string{"name", "description", "signature", "mode"},
+				Values: []any{"gds.session.getOrCreate", "Create a session", "gds.session.getOrCreate() :: ...", "READ"},
 			},
 		}
 		funcRecords := []*neo4j.Record{
 			{
 				Keys:   []string{"name", "description", "signature", "mode"},
-				Values: []any{"gds.version", "Returns the GDS version", "gds.version() :: STRING", nil},
+				Values: []any{"gds.graph.project", "Project a graph from Cypher", "gds.graph.project(...) :: GRAPH", nil},
+			},
+			{
+				Keys:   []string{"name", "description", "signature", "mode"},
+				Values: []any{"gds.graph.sessionInfo", "Session info", "gds.graph.sessionInfo(graphName :: STRING) :: MAP", nil},
+			},
+			{
+				Keys:   []string{"name", "description", "signature", "mode"},
+				Values: []any{"gds.util.asNode", "Resolve a node", "gds.util.asNode(nodeId :: INTEGER) :: NODE", nil},
 			},
 		}
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantProcsQuery, gomock.Nil()).Return(procRecords, nil)
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), wantFuncsQuery, gomock.Nil()).Return(funcRecords, nil)
 		mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).DoAndReturn(func(records []*neo4j.Record) (string, error) {
-			require.Len(t, records, 3)
+			require.Len(t, records, 8)
 			for _, record := range records {
 				assert.Equal(t, []string{"name", "description", "signature", "mode"}, record.Keys)
 			}
-			assert.Nil(t, records[2].Values[3])
-			return `[{"name":"gds.pageRank.stream"},{"name":"gds.session.estimate"},{"name":"gds.version"}]`, nil
+			for _, record := range records[:5] {
+				assert.IsType(t, "", record.Values[3])
+			}
+			for _, record := range records[5:] {
+				assert.Nil(t, record.Values[3])
+			}
+			return `[{"name":"gds.graph.project"},{"name":"gds.listProgress"},{"name":"gds.pageRank.stream"},{"name":"gds.session.estimate"},{"name":"gds.session.getOrCreate"},{"name":"gds.graph.project"},{"name":"gds.graph.sessionInfo"},{"name":"gds.util.asNode"}]`, nil
 		})
 
 		deps := &tools.ToolDependencies{
@@ -74,7 +130,8 @@ func TestListGdsProceduresHandler(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		assert.False(t, result.IsError)
-		assert.Contains(t, toolResultText(t, result), "gds.version")
+		assert.Contains(t, toolResultText(t, result), "gds.session.getOrCreate")
+		assert.Contains(t, toolResultText(t, result), "gds.util.asNode")
 	})
 
 	t.Run("GDS not installed yields an empty success, not an error", func(t *testing.T) {

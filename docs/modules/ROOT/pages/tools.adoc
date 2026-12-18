@@ -8,7 +8,7 @@ Provided tools:
 | `get-schema`         | Yes      | Introspect labels, relationship types, property keys | Provide valuable context to the client LLMs.
 | `read-cypher`        | Yes      | Execute arbitrary Cypher (read mode)           | Rejects writes, schema/admin operations, and PROFILE queries.
 | `write-cypher`       | No       | Execute arbitrary Cypher (write mode)          | Caution: LLM-generated queries can cause harm. Use only in development environments. Not exposed when readonly mode is enabled.
-| `list-gds-procedures` | Yes     | List the GDS procedures and functions available on the instance, with each procedure's execution mode | Enabled by default. Requires GDS; see <<gds-requirement>>.
+| `list-gds-procedures` | Yes     | List a curated set of GDS procedures and functions available on the instance, with each procedure's execution mode | Enabled by default. Requires GDS; see <<gds-requirement>>.
 |===
 
 == Readonly mode
@@ -72,3 +72,5 @@ The Graph Data Science (GDS) library is optional and checked on `tools/list`.
 If GDS is not found and no tools have been explicitly requested, the `list-gds-procedures` tool is omitted from the tool list and the other tools remain available.
 If `list-gds-procedures` is explicitly requested (via `NEO4J_MCP_TOOLS` or the `X-Neo4j-MCP-Tools` header) and GDS is not found, `tools/list` returns an error.
 The tool lists procedures and functions via `SHOW PROCEDURES`/`SHOW FUNCTIONS`, so it also works on instances that expose only the GDS remote-ops surface (for example AuraDB instances with Aura Graph Analytics), where `gds.list()` wraps the same commands but has no `mode` column.
+The response is a curated subset of the GDS surface: `gds.session.*`, graph, model and pipeline catalogs, pipeline construction procedures, all `.stream` procedures, ML training procedures, `gds.listProgress`, and the `gds.graph.project`, `gds.graph.sessionInfo` and `gds.util.asNode` functions.
+Other algorithm modes (`.stats`, `.mutate`, `.write`), estimate procedures and internal or plugin-only procedures are not listed; see link:https://neo4j.com/docs/graph-data-science/current/common-usage/running-algos/[Running algorithms] for the full execution mode documentation.

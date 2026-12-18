@@ -24,15 +24,23 @@ func TestListGdsProcedures(t *testing.T) {
 	var entries []map[string]any
 	tc.ParseJSONResponse(res, &entries)
 
-	nameOf := func(entry map[string]any) string {
-		name, _ := entry["name"].(string)
-		return name
+	names := make(map[string]bool, len(entries))
+	functions := make(map[string]bool)
+	for _, entry := range entries {
+		if name, ok := entry["name"].(string); ok {
+			names[name] = true
+			if mode, present := entry["mode"]; present && mode == nil {
+				functions[name] = true
+			}
+		}
 	}
 
-	t.Run("should return some procedures", func(t *testing.T) {
-		// Should have GDS procedures since we enabled the plugin
+	t.Run("should return some procedures and functions", func(t *testing.T) {
 		if len(entries) == 0 {
 			t.Fatal("Expected GDS procedures to be available, but got empty list")
+		}
+		if len(functions) == 0 {
+			t.Fatal("Expected GDS functions to be available, but got none")
 		}
 	})
 	t.Run("should check the format returned", func(t *testing.T) {
@@ -61,44 +69,7 @@ func TestListGdsProcedures(t *testing.T) {
 			}
 		}
 	})
-	t.Run("includes non-streaming variants and estimates", func(t *testing.T) {
-		names := make(map[string]bool, len(entries))
-		for _, entry := range entries {
-			names[nameOf(entry)] = true
-		}
-		expectedProcedures := []string{
-			"gds.pageRank.stream",
-			"gds.pageRank.stats",
-			"gds.pageRank.mutate",
-			"gds.pageRank.write",
-			"gds.graph.project.estimate",
-		}
-		for _, expected := range expectedProcedures {
-			if !names[expected] {
-				t.Errorf("Expected %s to be listed", expected)
-			}
-		}
-	})
-	t.Run("includes functions with null mode", func(t *testing.T) {
-		functions := make(map[string]bool)
-		for _, entry := range entries {
-			if mode, present := entry["mode"]; present && mode == nil {
-				functions[nameOf(entry)] = true
-			}
-		}
-		if len(functions) == 0 {
-			t.Fatal("Expected at least one function row with null mode")
-		}
-		if !functions["gds.version"] && !functions["gds.util.asNode"] {
-			t.Errorf("Expected gds.version or gds.util.asNode among functions, got %v", functions)
-		}
-	})
-	t.Run("should check that some of the expected GDS procedures are returned", func(t *testing.T) {
-		procNames := make(map[string]bool, len(entries))
-		for _, entry := range entries {
-			procNames[nameOf(entry)] = true
-		}
-
+	t.Run("includes the curated procedure surface", func(t *testing.T) {
 		expectedProcedures := []string{
 			"gds.betweenness.stream",
 			"gds.degree.stream",
@@ -106,12 +77,93 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.eigenvector.stream",
 			"gds.shortestPath.dijkstra.stream",
 			"gds.graph.project",
+			"gds.graph.list",
 			"gds.graph.drop",
+			"gds.graph.exists",
+			"gds.graph.sample.rwr",
+			"gds.graph.sample.cnarw",
+			"gds.model.list",
+			"gds.model.exists",
+			"gds.model.drop",
+			"gds.model.delete",
+			"gds.model.load",
+			"gds.model.store",
+			"gds.model.publish",
+			"gds.pipeline.list",
+			"gds.pipeline.exists",
+			"gds.pipeline.drop",
+			"gds.beta.pipeline.nodeClassification.create",
+			"gds.beta.pipeline.linkPrediction.create",
+			"gds.alpha.pipeline.nodeRegression.create",
+			"gds.alpha.pipeline.nodeClassification.addMLP",
+			"gds.alpha.pipeline.nodeClassification.configureAutoTuning",
+			"gds.alpha.pipeline.linkPrediction.addMLP",
+			"gds.alpha.pipeline.linkPrediction.configureAutoTuning",
+			"gds.listProgress",
 		}
-
 		for _, expected := range expectedProcedures {
-			if !procNames[expected] {
+			if !names[expected] {
 				t.Errorf("Expected GDS procedure %s to be listed", expected)
+			}
+		}
+	})
+	t.Run("includes curated functions with null mode", func(t *testing.T) {
+		for _, expected := range []string{"gds.graph.project", "gds.util.asNode"} {
+			if !functions[expected] {
+				t.Errorf("Expected GDS function %s with null mode to be listed", expected)
+			}
+		}
+		allowed := map[string]bool{
+			"gds.graph.project":     true,
+			"gds.graph.sessionInfo": true,
+			"gds.util.asNode":       true,
+		}
+		for name := range functions {
+			if !allowed[name] {
+				t.Errorf("Unexpected GDS function %s in listing", name)
+			}
+		}
+	})
+	t.Run("excludes non-curated procedures", func(t *testing.T) {
+		forbiddenExact := []string{
+			"gds.pageRank.stats",
+			"gds.pageRank.mutate",
+			"gds.pageRank.write",
+			"gds.pageRank.estimate",
+			"gds.graph.project.estimate",
+			"gds.graph.project.cypher",
+			"gds.graph.project.cypher.estimate",
+			"gds.graph.sample.cnarw.estimate",
+			"gds.graph.sample.rwr.estimate",
+			"gds.version",
+			"gds.list",
+			"gds.aura.api.credentials",
+		}
+		for _, name := range forbiddenExact {
+			if names[name] {
+				t.Errorf("Expected %s to be excluded from listing", name)
+			}
+		}
+		for name := range names {
+			if strings.HasSuffix(name, ".estimate") && !strings.HasPrefix(name, "gds.session.") {
+				t.Errorf("Expected no estimate procedures, found: %s", name)
+			}
+			if strings.HasPrefix(name, "gds.graph.export") {
+				t.Errorf("Expected no export procedures, found: %s", name)
+			}
+			for _, fragment := range []string{"sysInfo", "license", "backup", "restore", "splitRelationships"} {
+				if strings.Contains(name, fragment) {
+					t.Errorf("Expected no %s procedures, found: %s", fragment, name)
+				}
+			}
+			if !strings.HasPrefix(name, "gds.beta.pipeline.nodeClassification.") &&
+				!strings.HasPrefix(name, "gds.beta.pipeline.linkPrediction.") &&
+				!strings.HasPrefix(name, "gds.alpha.pipeline.nodeRegression.") {
+				for _, suffix := range []string{".stats", ".mutate", ".write"} {
+					if strings.HasSuffix(name, suffix) {
+						t.Errorf("Expected no %s algorithm procedures, found: %s", suffix, name)
+					}
+				}
 			}
 		}
 	})

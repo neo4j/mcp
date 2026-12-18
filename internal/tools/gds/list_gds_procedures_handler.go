@@ -15,17 +15,49 @@ import (
 )
 
 // gds.list() wraps SHOW PROCEDURES + SHOW FUNCTIONS but has no mode column, so
-// discovery queries the two SHOW commands directly to get execution modes. They
-// cannot be UNIONed: composable SHOW requires 2026.05+, AuraDB 5.26 LTS rejects it.
+// discovery queries the two SHOW commands directly to get execution modes and
+// keep the listing to the curated surface the model can act on. They cannot be
+// UNIONed: composable SHOW requires 2026.05+, AuraDB 5.26 LTS rejects it.
 const listGdsProceduresQuery = `
 SHOW PROCEDURES YIELD name, description, signature, mode
 WHERE name STARTS WITH 'gds.'
+  AND (name STARTS WITH 'gds.session.' OR NOT name ENDS WITH '.estimate')
+  AND (
+    name STARTS WITH 'gds.session.'
+    OR name STARTS WITH 'gds.model.'
+    OR name STARTS WITH 'gds.beta.pipeline.nodeClassification.'
+    OR name STARTS WITH 'gds.beta.pipeline.linkPrediction.'
+    OR name STARTS WITH 'gds.alpha.pipeline.nodeRegression.'
+    OR name ENDS WITH '.stream'
+    OR name IN [
+      'gds.graph.project',
+      'gds.graph.list',
+      'gds.graph.drop',
+      'gds.graph.exists',
+      'gds.graph.sample.rwr',
+      'gds.graph.sample.cnarw',
+      'gds.pipeline.list',
+      'gds.pipeline.exists',
+      'gds.pipeline.drop',
+      'gds.alpha.pipeline.nodeClassification.addMLP',
+      'gds.alpha.pipeline.nodeClassification.configureAutoTuning',
+      'gds.alpha.pipeline.linkPrediction.addMLP',
+      'gds.alpha.pipeline.linkPrediction.configureAutoTuning',
+      'gds.graphSage.supervised.train',
+      'gds.graphSage.unsupervised.train',
+      'gds.listProgress'
+    ]
+  )
 RETURN name, description, signature, mode
 ORDER BY name`
 
 const listGdsFunctionsQuery = `
 SHOW FUNCTIONS YIELD name, description, signature
-WHERE name STARTS WITH 'gds.'
+WHERE name IN [
+  'gds.graph.project',
+  'gds.graph.sessionInfo',
+  'gds.util.asNode'
+]
 RETURN name, description, signature, null AS mode
 ORDER BY name`
 
