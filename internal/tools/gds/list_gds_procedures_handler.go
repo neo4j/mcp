@@ -40,14 +40,10 @@ ORDER BY name`
 // GdsProcSuffixDenyList excludes non-stream algorithm modes and estimates.
 var GdsProcSuffixDenyList = []string{".stats", ".mutate", ".write", ".estimate"}
 
-// GdsProcPrefixDenyList excludes internal and non-user-facing procedure families.
+// GdsProcPrefixDenyList excludes feature-toggle and internal procedure families.
 var GdsProcPrefixDenyList = []string{
 	"gds.features.",
 	"gds.internal.",
-	"gds.test.",
-	"gds.debug.",
-	"gds.memory.",
-	"gds.license.",
 }
 
 // GdsProcNameDenyList excludes remaining internal procedures.

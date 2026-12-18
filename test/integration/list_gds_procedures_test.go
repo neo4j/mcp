@@ -6,6 +6,7 @@
 package integration
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -90,6 +91,8 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.backup",
 			"gds.restore",
 			"gds.beta.graphSage.train",
+			"gds.license.state",
+			"gds.debug.sysInfo",
 			"gds.model.list",
 			"gds.model.exists",
 			"gds.model.drop",
@@ -120,6 +123,22 @@ func TestListGdsProcedures(t *testing.T) {
 		}
 		if !names["gds.graph.nodeProperties.drop"] && !names["gds.graph.graphProperty.drop"] {
 			t.Error("Expected a node-properties drop procedure to be listed (nodeProperties.drop or graphProperty.drop)")
+		}
+	})
+	t.Run("includes memory procedures when the surface exposes them", func(t *testing.T) {
+		records, err := tc.Service.ExecuteReadQuery(
+			context.Background(),
+			"SHOW PROCEDURES YIELD name, isDeprecated WHERE name IN ['gds.memory.list', 'gds.memory.summary'] AND NOT isDeprecated RETURN name",
+			nil,
+		)
+		if err != nil {
+			t.Fatalf("failed to query surface procedures: %v", err)
+		}
+		for _, record := range records {
+			name, ok := record.Values[0].(string)
+			if ok && !names[name] {
+				t.Errorf("Expected surface procedure %s to be listed", name)
+			}
 		}
 	})
 	t.Run("includes curated functions with null mode", func(t *testing.T) {
