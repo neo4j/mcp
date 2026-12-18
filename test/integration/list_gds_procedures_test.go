@@ -81,8 +81,15 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.graph.drop",
 			"gds.graph.exists",
 			"gds.graph.generate",
+			"gds.graph.export",
+			"gds.graph.export.csv",
 			"gds.graph.sample.rwr",
 			"gds.graph.sample.cnarw",
+			"gds.graph.relationships.drop",
+			"gds.graph.relationships.toUndirected",
+			"gds.backup",
+			"gds.restore",
+			"gds.beta.graphSage.train",
 			"gds.model.list",
 			"gds.model.exists",
 			"gds.model.drop",
@@ -110,6 +117,9 @@ func TestListGdsProcedures(t *testing.T) {
 			if !names[expected] {
 				t.Errorf("Expected GDS procedure %s to be listed", expected)
 			}
+		}
+		if !names["gds.graph.nodeProperties.drop"] && !names["gds.graph.graphProperty.drop"] {
+			t.Error("Expected a node-properties drop procedure to be listed (nodeProperties.drop or graphProperty.drop)")
 		}
 	})
 	t.Run("includes curated functions with null mode", func(t *testing.T) {

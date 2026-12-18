@@ -50,22 +50,12 @@ var GdsProcPrefixDenyList = []string{
 	"gds.license.",
 }
 
-// GdsProcNameDenyList excludes remaining internal, maintenance and plugin-only procedures.
+// GdsProcNameDenyList excludes remaining internal procedures.
 var GdsProcNameDenyList = []string{
+	"gds.session.dbms.protocol.version",
+	"gds.splitRelationships",
 	"gds.version",
 	"gds.list",
-	"gds.graph.export",
-	"gds.graph.export.csv",
-	"gds.backup",
-	"gds.restore",
-	"gds.splitRelationships",
-	"gds.session.dbms.protocol.version",
-	"gds.beta.graphSage.train",
-	"gds.graph.nodeProperties.drop",
-	"gds.graph.relationships.drop",
-	"gds.graph.relationships.indexInverse",
-	"gds.graph.relationships.toUndirected",
-	"gds.graph.graphProperty.drop",
 	"gds.config.defaults.list",
 	"gds.config.defaults.set",
 	"gds.config.limits.list",
