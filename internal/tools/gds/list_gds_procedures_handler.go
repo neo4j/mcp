@@ -66,7 +66,6 @@ var GdsProcNameDenyList = []string{
 	"gds.graph.relationships.indexInverse",
 	"gds.graph.relationships.toUndirected",
 	"gds.graph.graphProperty.drop",
-	"gds.triangles",
 	"gds.config.defaults.list",
 	"gds.config.defaults.set",
 	"gds.config.limits.list",

@@ -104,6 +104,7 @@ func TestListGdsProcedures(t *testing.T) {
 			"gds.alpha.pipeline.linkPrediction.addMLP",
 			"gds.alpha.pipeline.linkPrediction.configureAutoTuning",
 			"gds.listProgress",
+			"gds.triangles",
 		}
 		for _, expected := range expectedProcedures {
 			if !names[expected] {
