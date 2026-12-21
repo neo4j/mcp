@@ -202,7 +202,7 @@ func (s *Neo4jService) Neo4jRecordsToJSON(records []*neo4j.Record) (string, erro
 		results = append(results, recordMap)
 	}
 
-	formattedResponse, err := json.MarshalIndent(results, "", "  ")
+	formattedResponse, err := json.Marshal(results)
 	if err != nil {
 		wrappedErr := fmt.Errorf("failed to format records as JSON: %w", err)
 		slog.Error("Error in Neo4jRecordsToJSON", "error", wrappedErr)

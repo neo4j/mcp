@@ -44,7 +44,15 @@ func TestNeo4jService_Neo4jRecordsToJSON(t *testing.T) {
 			records: []*neo4j.Record{
 				newTestRecord([]string{"name", "age"}, []any{"Alice", 30}),
 			},
-			want:    "[\n  {\n    \"age\": 30,\n    \"name\": \"Alice\"\n  }\n]",
+			want:    `[{"age":30,"name":"Alice"}]`,
+			wantErr: false,
+		},
+		{
+			name: "null property and null in a mixed list",
+			records: []*neo4j.Record{
+				newTestRecord([]string{"director", "mixed"}, []any{nil, []any{1981, nil, "Movie 1"}}),
+			},
+			want:    `[{"director":null,"mixed":[1981,null,"Movie 1"]}]`,
 			wantErr: false,
 		},
 		{
@@ -53,7 +61,7 @@ func TestNeo4jService_Neo4jRecordsToJSON(t *testing.T) {
 				newTestRecord([]string{"name", "age"}, []any{"Alice", 30}),
 				newTestRecord([]string{"name", "age"}, []any{"Bob", 25}),
 			},
-			want:    "[\n  {\n    \"age\": 30,\n    \"name\": \"Alice\"\n  },\n  {\n    \"age\": 25,\n    \"name\": \"Bob\"\n  }\n]",
+			want:    `[{"age":30,"name":"Alice"},{"age":25,"name":"Bob"}]`,
 			wantErr: false,
 		},
 	}
