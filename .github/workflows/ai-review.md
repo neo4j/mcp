@@ -1,0 +1,90 @@
+---
+description: |
+  AI PR review (Claude): reviews a same-repo pull request in neo4j/mcp against the Dev Surface team's
+  review rules and posts one non-blocking COMMENT review with inline comments, then notifies Slack.
+
+# Trigger: a maintainer adds the `raik` label to a pull request (works on draft and ready PRs).
+# label_command removes the label so re-adding it requests another review.
+on:
+  label_command:
+    name: raik
+    events: [pull_request]
+
+# Public repo guard: same-repo PRs only so fork PRs never reach AI secrets.
+if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+timeout-minutes: 30
+
+max-ai-credits: 250
+
+concurrency:
+  job-discriminator: ${{ github.run_id }}
+
+imports:
+  - shared/ai-review-prompt.md
+
+engine:
+  id: claude
+
+tools:
+  github:
+    toolsets: [context, repos, pull_requests]
+
+network: defaults
+
+safe-outputs:
+  create-pull-request-review-comment:
+    max: 15
+  submit-pull-request-review:
+    max: 1
+    allowed-events: [COMMENT]
+  create-issue: false
+  report-failure-as-issue: false
+  report-failed-jobs: false
+  threat-detection:
+    report-as-issue: false
+  noop:
+    report-as-issue: false
+  report-incomplete:
+    create-issue: false
+  report-missing-tool:
+    create-issue: false
+  report-missing-data:
+    create-issue: false
+
+jobs:
+  notify-slack:
+    needs: [safe_outputs]
+    if: ${{ always() && needs.safe_outputs.result == 'success' && vars.AI_SLACK_CHANNEL != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Post review notification to Slack
+        env:
+          SLACK_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.AI_SLACK_CHANNEL }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ -z "${SLACK_TOKEN}" ]]; then
+            echo "SLACK_BOT_TOKEN is not configured; skipping Slack notification."
+            exit 0
+          fi
+          text=":mag: AI review (Claude / raik) finished on <${PR_URL}|${GITHUB_REPOSITORY}#${PR_NUMBER}> (<${RUN_URL}|Run>)"
+          curl -sS --fail-with-body https://slack.com/api/chat.postMessage \
+            -H "Authorization: Bearer ${SLACK_TOKEN}" \
+            -H 'Content-Type: application/json; charset=utf-8' \
+            -d "$(jq -n --arg c "${SLACK_CHANNEL}" --arg t "${text}" '{channel: $c, text: $t}')" \
+            | jq -e '.ok' >/dev/null
+---
+
+# AI PR review (Claude)
+
+Review pull request #${{ github.event.pull_request.number }} in `${{ github.repository }}`.
