@@ -54,7 +54,8 @@ tools:
   github:
     toolsets: [context, repos, pull_requests]
 
-network: defaults
+network:
+  allowed: [defaults, go]
 
 safe-outputs:
   push-to-pull-request-branch:
