@@ -31,9 +31,9 @@ const (
 	// They are not part of the user's data model, so they are excluded from the schema.
 	bloomInternalPrefix = "_Bloom_"
 
-	// maxSampleSize caps the per-call sampleSize override of the get-schema tool.
-	// The server-configured default (NEO4J_MCP_SCHEMA_SAMPLE_SIZE) is not capped.
-	maxSampleSize int32 = 1000
+	// MaxSampleSize caps the per-call sampleSize override of the get-schema tool.
+	// An explicit request is never capped below the server-configured default (NEO4J_MCP_SCHEMA_SAMPLE_SIZE).
+	MaxSampleSize int32 = 1000
 )
 
 // GetSchemaHandler returns a handler function for the get_schema tool
@@ -41,7 +41,7 @@ func GetSchemaHandler(deps *tools.ToolDependencies, schemaSampleSize int32) mcp.
 	return func(ctx context.Context, _ *mcp.CallToolRequest, args GetSchemaInput) (*mcp.CallToolResult, any, error) {
 		sampleSize, err := resolveSampleSize(args.SampleSize, schemaSampleSize)
 		if err != nil {
-			slog.Error("invalid sampleSize", "error", err)
+			slog.Warn("invalid sampleSize", "error", err)
 			return tools.NewToolErrorResult(err.Error()), nil, nil
 		}
 		return handleGetSchema(ctx, deps, sampleSize)
@@ -49,16 +49,20 @@ func GetSchemaHandler(deps *tools.ToolDependencies, schemaSampleSize int32) mcp.
 }
 
 // resolveSampleSize resolves the sample size for the schema query.
-// A caller-supplied value must be positive and is capped at maxSampleSize.
+// The server-configured fallback and any caller-supplied value must be positive.
+// A caller-supplied value is capped at the larger of MaxSampleSize and the fallback.
 func resolveSampleSize(requested *int32, fallback int32) (int32, error) {
 	if requested == nil {
+		if fallback <= 0 {
+			return 0, fmt.Errorf("server-configured sample size must be positive, got %d", fallback)
+		}
 		return fallback, nil
 	}
 	if *requested <= 0 {
 		return 0, fmt.Errorf("sampleSize must be a positive integer, got %d", *requested)
 	}
-	if *requested > maxSampleSize {
-		return maxSampleSize, nil
+	if upperBound := max(MaxSampleSize, fallback); *requested > upperBound {
+		return upperBound, nil
 	}
 	return *requested, nil
 }

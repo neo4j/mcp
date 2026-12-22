@@ -4,6 +4,8 @@
 package cypher_test
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +25,13 @@ func TestGetSchemaInputSchema(t *testing.T) {
 	if !ok {
 		t.Fatal("expected sampleSize property in schema")
 	}
-	if !strings.Contains(prop.Description, "capped at 1000") {
+	if schema.Properties == nil {
+		t.Error("expected non-nil properties (OpenAI compatibility, issue #157)")
+	}
+	if !slices.Contains(append([]string{prop.Type}, prop.Types...), "integer") {
+		t.Errorf("expected sampleSize to be an integer, got type=%q types=%v", prop.Type, prop.Types)
+	}
+	if !strings.Contains(prop.Description, fmt.Sprintf("capped at %d", cypher.MaxSampleSize)) {
 		t.Errorf("expected description to document the cap, got %q", prop.Description)
 	}
 }

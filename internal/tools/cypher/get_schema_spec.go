@@ -8,6 +8,7 @@ import (
 	"github.com/neo4j/mcp/internal/tools"
 )
 
+// GetSchemaInput holds the optional arguments of the get-schema tool.
 type GetSchemaInput struct {
 	SampleSize *int32 `json:"sampleSize,omitempty" jsonschema:"Optional number of nodes sampled per label when inferring the schema. Must be a positive integer; values above 1000 are capped at 1000. Defaults to the sample size configured on the server."`
 }

@@ -118,6 +118,40 @@ func TestGetSchemaHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("explicit sample size not capped below a larger server default", func(t *testing.T) {
+		mockDB := db.NewMockService(ctrl)
+		mockDB.EXPECT().
+			ExecuteReadQuery(gomock.Any(), gomock.Any(), gomock.Eq(map[string]any{"sampleSize": int32(2000)})).
+			Return([]*neo4j.Record{}, nil)
+
+		deps := &tools.ToolDependencies{DBService: mockDB, AnalyticsService: analyticsService}
+		handler := cypher.GetSchemaHandler(deps, 5000)
+		sampleSize := int32(2000)
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{SampleSize: &sampleSize})
+		if err != nil {
+			t.Errorf("Expected no error, got: %v", err)
+		}
+		if result == nil || result.IsError {
+			t.Error("Expected success result")
+		}
+	})
+
+	t.Run("non-positive server default rejected", func(t *testing.T) {
+		deps := &tools.ToolDependencies{DBService: db.NewMockService(ctrl), AnalyticsService: analyticsService}
+		handler := cypher.GetSchemaHandler(deps, -5)
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{})
+		if err != nil {
+			t.Errorf("Expected no error from handler, got: %v", err)
+		}
+		if result == nil || !result.IsError {
+			t.Fatal("Expected error result")
+		}
+		text, _ := result.Content[0].(*mcp.TextContent)
+		if want := "server-configured sample size must be positive, got -5"; text == nil || text.Text != want {
+			t.Errorf("expected error %q, got %v", want, result.Content[0])
+		}
+	})
+
 	for _, invalid := range []int32{0, -5} {
 		t.Run(fmt.Sprintf("non-positive sample size %d rejected", invalid), func(t *testing.T) {
 			// no DB call expected
