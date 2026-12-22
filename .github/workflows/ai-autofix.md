@@ -6,9 +6,10 @@ description: |
 
 # Trigger 1: a maintainer adds the `ai-autofix` label to a pull request (works on draft and ready PRs).
 # The label stays on the PR as the opt-in for the review -> fix loop; removing it stops the loop.
-# Trigger 2: a review (a COMMENT review by github-actions[bot] whose body carries `Reviewer: raik` or
-# `Reviewer: raik-pi`) is submitted on a PR that carries `ai-autofix`. Each fix run ends by asking the same
-# reviewer(s) to re-review, capped at 3 rounds.
+# Trigger 2: a COMMENT review whose body carries `Reviewer: raik` or `Reviewer: raik-pi`, submitted by the
+# AI reviewer account (the `AI_REVIEW_BOT_LOGIN` repo variable — the owner of `GH_AW_CI_TRIGGER_TOKEN`) or by
+# github-actions[bot], on a PR that carries `ai-autofix`. Each fix run ends by asking the same reviewer(s) to
+# re-review, capped at 3 rounds.
 on:
   label_command:
     name: ai-autofix
@@ -18,16 +19,14 @@ on:
     types: [submitted]
 
 # Public repo guard: same-repo PRs only so fork PRs never reach AI secrets. Review events only count when
-# the reviewer marker is present and the reviewer is trusted (the review bot or a repo owner/member/
-# collaborator, since the review workflows submit with GH_AW_CI_TRIGGER_TOKEN), so no other review
-# workflow or outsider review starts a run.
+# the reviewer marker is present and the reviewer is the AI reviewer account, so no other review workflow or
+# outsider review starts a run. `author_association` is not used: in the event payload it is the public value
+# (CONTRIBUTOR), even for a repo member.
 if: >-
   github.event.pull_request.head.repo.full_name == github.repository &&
   (github.event_name != 'pull_request_review' ||
   ((github.event.review.user.login == 'github-actions[bot]' ||
-  github.event.review.author_association == 'OWNER' ||
-  github.event.review.author_association == 'MEMBER' ||
-  github.event.review.author_association == 'COLLABORATOR') &&
+  (vars.AI_REVIEW_BOT_LOGIN != '' && github.event.review.user.login == vars.AI_REVIEW_BOT_LOGIN)) &&
   github.event.review.state == 'commented' &&
   contains(github.event.review.body, 'Reviewer: raik') &&
   contains(github.event.pull_request.labels.*.name, 'ai-autofix')))
@@ -128,10 +127,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_AW_CI_TRIGGER_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_BOT: ${{ vars.AI_REVIEW_BOT_LOGIN }}
         run: |
           set -euo pipefail
           reviews=$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate \
-            --jq '[.[] | select(.user.login == "github-actions[bot]") | (.body // "")] | join("\n")')
+            --jq '.[] | "\(.user.login)\t\((.body // "") | gsub("\n"; " "))"' \
+            | awk -F'\t' -v bot="$REVIEW_BOT" '$1 == "github-actions[bot]" || (bot != "" && $1 == bot) { print $2 }')
           labels=()
           grep -qE 'Reviewer: raik([^-]|$)' <<<"$reviews" && labels+=(raik) || true
           grep -qF 'Reviewer: raik-pi' <<<"$reviews" && labels+=(raik-pi) || true

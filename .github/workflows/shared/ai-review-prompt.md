@@ -12,6 +12,9 @@ Rules are copied from devsurface-ai (skills/team-review/SKILL.md and skills/go-g
 ## Steps
 
 1. Read the pull request with the GitHub tools: its changed files and diff, and its base and head commits.
+   If the GitHub MCP filters the PR content (integrity policy on this public repo), read the change from
+   the checkout in the sandbox instead: `git diff <base>...HEAD` and `git log --oneline <base>..HEAD`
+   (the workflow checks out the PR head). Do not report the task incomplete because the diff was filtered.
 2. Read repository conventions (`CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `.golangci.yaml`)
    from the **base** commit, not the head. Where base conventions conflict with the rules below, base
    conventions win.
