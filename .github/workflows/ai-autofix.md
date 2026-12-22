@@ -18,11 +18,16 @@ on:
     types: [submitted]
 
 # Public repo guard: same-repo PRs only so fork PRs never reach AI secrets. Review events only count when
-# the reviewer marker is present, so other github-actions[bot] review workflows start no run.
+# the reviewer marker is present and the reviewer is trusted (the review bot or a repo owner/member/
+# collaborator, since the review workflows submit with GH_AW_CI_TRIGGER_TOKEN), so no other review
+# workflow or outsider review starts a run.
 if: >-
   github.event.pull_request.head.repo.full_name == github.repository &&
   (github.event_name != 'pull_request_review' ||
-  (github.event.review.user.login == 'github-actions[bot]' &&
+  ((github.event.review.user.login == 'github-actions[bot]' ||
+  github.event.review.author_association == 'OWNER' ||
+  github.event.review.author_association == 'MEMBER' ||
+  github.event.review.author_association == 'COLLABORATOR') &&
   github.event.review.state == 'commented' &&
   contains(github.event.review.body, 'Reviewer: raik') &&
   contains(github.event.pull_request.labels.*.name, 'ai-autofix')))
@@ -54,7 +59,8 @@ tools:
   github:
     toolsets: [context, repos, pull_requests]
 
-network: defaults
+network:
+  allowed: [defaults, go]
 
 safe-outputs:
   push-to-pull-request-branch:
