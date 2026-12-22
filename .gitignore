@@ -43,4 +43,7 @@ dist/
 CLAUDE.md
 gemini.md
 
+# Plans
+.plans/
+
 *.pem
