@@ -10,7 +10,7 @@ import (
 
 // GetSchemaInput holds the optional arguments of the get-schema tool.
 type GetSchemaInput struct {
-	SampleSize *int32 `json:"sampleSize,omitempty" jsonschema:"Optional number of nodes sampled per label when inferring the schema. Must be a positive integer; values above 1000 are capped at 1000. Defaults to the sample size configured on the server."`
+	SampleSize *int32 `json:"sampleSize,omitempty" jsonschema:"Optional number of nodes sampled per label when inferring the schema. Must be a positive integer; values above the cap are capped (the cap is 1000, or the server-configured sample size if that is larger). Defaults to the sample size configured on the server."`
 }
 
 func GetSchemaSpec() *mcp.Tool {

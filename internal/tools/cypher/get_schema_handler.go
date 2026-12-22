@@ -62,6 +62,7 @@ func resolveSampleSize(requested *int32, fallback int32) (int32, error) {
 		return 0, fmt.Errorf("sampleSize must be a positive integer, got %d", *requested)
 	}
 	if upperBound := max(MaxSampleSize, fallback); *requested > upperBound {
+		slog.Info("clamping requested sampleSize", "requested", *requested, "effective", upperBound)
 		return upperBound, nil
 	}
 	return *requested, nil
