@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -98,6 +99,45 @@ func TestGetSchemaHandler(t *testing.T) {
 			t.Error("Expected success result")
 		}
 	})
+
+	t.Run("sample size clamped to max", func(t *testing.T) {
+		mockDB := db.NewMockService(ctrl)
+		mockDB.EXPECT().
+			ExecuteReadQuery(gomock.Any(), gomock.Any(), gomock.Eq(map[string]any{"sampleSize": int32(1000)})).
+			Return([]*neo4j.Record{}, nil)
+
+		deps := &tools.ToolDependencies{DBService: mockDB, AnalyticsService: analyticsService}
+		handler := cypher.GetSchemaHandler(deps, 100)
+		sampleSize := int32(5000)
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{SampleSize: &sampleSize})
+		if err != nil {
+			t.Errorf("Expected no error, got: %v", err)
+		}
+		if result == nil || result.IsError {
+			t.Error("Expected success result")
+		}
+	})
+
+	for _, invalid := range []int32{0, -5} {
+		t.Run(fmt.Sprintf("non-positive sample size %d rejected", invalid), func(t *testing.T) {
+			// no DB call expected
+			deps := &tools.ToolDependencies{DBService: db.NewMockService(ctrl), AnalyticsService: analyticsService}
+			handler := cypher.GetSchemaHandler(deps, 100)
+			sampleSize := invalid
+			result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{SampleSize: &sampleSize})
+			if err != nil {
+				t.Errorf("Expected no error from handler, got: %v", err)
+			}
+			if result == nil || !result.IsError {
+				t.Fatal("Expected error result")
+			}
+			text, _ := result.Content[0].(*mcp.TextContent)
+			want := fmt.Sprintf("sampleSize must be a positive integer, got %d", invalid)
+			if text == nil || text.Text != want {
+				t.Errorf("Expected error %q, got %+v", want, result.Content[0])
+			}
+		})
+	}
 
 	t.Run("database query failure", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)

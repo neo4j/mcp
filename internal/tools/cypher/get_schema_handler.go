@@ -30,24 +30,37 @@ const (
 	// its own metadata (e.g. _Bloom_Perspective_, _Bloom_Scene_, _Bloom_HAS_SCENE_).
 	// They are not part of the user's data model, so they are excluded from the schema.
 	bloomInternalPrefix = "_Bloom_"
+
+	// maxSampleSize caps the per-call sampleSize override of the get-schema tool.
+	// The server-configured default (NEO4J_MCP_SCHEMA_SAMPLE_SIZE) is not capped.
+	maxSampleSize int32 = 1000
 )
 
 // GetSchemaHandler returns a handler function for the get_schema tool
 func GetSchemaHandler(deps *tools.ToolDependencies, schemaSampleSize int32) mcp.ToolHandlerFor[GetSchemaInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, args GetSchemaInput) (*mcp.CallToolResult, any, error) {
-		return handleGetSchema(ctx, deps, resolveSampleSize(args.SampleSize, schemaSampleSize))
+		sampleSize, err := resolveSampleSize(args.SampleSize, schemaSampleSize)
+		if err != nil {
+			slog.Error("invalid sampleSize", "error", err)
+			return tools.NewToolErrorResult(err.Error()), nil, nil
+		}
+		return handleGetSchema(ctx, deps, sampleSize)
 	}
 }
 
 // resolveSampleSize resolves the sample size for the schema query.
-func resolveSampleSize(requested *int32, fallback int32) int32 {
+// A caller-supplied value must be positive and is capped at maxSampleSize.
+func resolveSampleSize(requested *int32, fallback int32) (int32, error) {
 	if requested == nil {
-		return fallback
+		return fallback, nil
 	}
-	if *requested > 1000 {
-		return 1000
+	if *requested <= 0 {
+		return 0, fmt.Errorf("sampleSize must be a positive integer, got %d", *requested)
 	}
-	return *requested
+	if *requested > maxSampleSize {
+		return maxSampleSize, nil
+	}
+	return *requested, nil
 }
 
 // handleGetSchema retrieves Neo4j schema information using APOC
