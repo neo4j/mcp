@@ -67,8 +67,8 @@ Never commit or post secrets or tokens.
 
    Stop immediately, without spending iterations, when the PR has no changed files, when every
    unresolved thread is `skip`, `ask` or `none`, or when every `fix` item needs a protected path.
-   In that case do not commit or push; post replies for any `ask` items and a short summary
-   comment (or `noop` if nothing needs a reply), then stop.
+   In that case do not commit or push; post replies for any `ask` items and the short summary
+   comment (always post it, never `noop` alone — the workflow reads the summary comment), then stop.
 
 3. **Run the single-run loop inside the sandbox (max 3 iterations).**
    Resolve the PR's head branch name from the GitHub pull request tool and check it out cleanly
