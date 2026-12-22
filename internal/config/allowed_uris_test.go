@@ -325,3 +325,10 @@ func TestAllowedURIs_Allows(t *testing.T) {
 		})
 	}
 }
+
+func TestAllowedURI_String(t *testing.T) {
+	allowed, err := ParseAllowedURIs("db.example.com:7473,*.databases.neo4j.io")
+	require.NoError(t, err)
+	assert.Equal(t, "db.example.com:7473", allowed[0].String())
+	assert.Equal(t, "*.databases.neo4j.io:7687", allowed[1].String())
+}
