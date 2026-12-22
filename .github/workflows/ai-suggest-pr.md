@@ -50,6 +50,25 @@ safe-outputs:
     auto-close-issue: false
     fallback-as-issue: false
     protected-files: request-review
+    # Same canonical protectedPaths backstop as ai-autofix.md: stripped from the patch before the
+    # draft sub-PR is created. The prompt marks such threads `ask`.
+    excluded-files:
+      - ".github/**"
+      - ".agents/**"
+      - ".claude/**"
+      - "**/AGENTS.md"
+      - "**/CLAUDE.md"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pnpm-lock.yaml"
+      - "**/pyproject.toml"
+      - "**/*requirements*.txt"
+      - "**/requirements*.in"
+      - "**/Cargo.toml"
+      - "**/*.lock"
+      - "**/*.lock.json"
   reply-to-pull-request-review-comment:
     max: 25
   add-comment:

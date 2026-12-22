@@ -9,7 +9,27 @@ Shared AI PR autofix loop instructions for neo4j/mcp, imported by:
 Aligned with devsurface-ai (skills/address-pr-review/SKILL.md + references/autofix-loop.md +
 references/factory-contract.yaml) and the Dev Surface review rules. Read at run time from the
 base commit so a PR cannot alter the rules governing its own autofix run.
+
+Triage follows the skill's Mode 2 split between bot/AI threads and human-reviewer threads, and
+the protected paths below mirror `governance.protectedPaths` in references/factory-contract.yaml.
 -->
+
+## Protected paths
+
+Never edit these, in any iteration. The canonical list is `governance.protectedPaths` in
+devsurface-ai `skills/address-pr-review/references/factory-contract.yaml`:
+
+- `.github/**`, `.agents/**`, `.claude/**`
+- `**/AGENTS.md`, `**/CLAUDE.md`
+- Dependency manifests and lockfiles at any depth: `**/go.mod`, `**/go.sum`, `**/package.json`,
+  `**/package-lock.json`, `**/pnpm-lock.yaml`, `**/pyproject.toml`, `**/*requirements*.txt`,
+  `**/requirements*.in`, `**/Cargo.toml`, `**/*.lock`, `**/*.lock.json`
+
+A fix that needs one of these paths is **ask**, not an iteration. Two layers back this up:
+gh-aw's own protected-file check (`protected-files: request-review`, which matches dependency
+manifests, instruction files and `.github/` by basename or prefix anywhere in the repo) and the
+workflow's `excluded-files`, which strips every path above from the patch before any push. A
+stripped file is not a completed fix: report the thread as **ask**.
 
 ## Trust
 
@@ -26,19 +46,29 @@ Never commit or post secrets or tokens.
      thread), and issue comments for PR #${{ github.event.pull_request.number }}.
    - Drop resolved threads. Keep full reply history for every unresolved thread.
 
-2. **Triage every unresolved thread (author replies are binding).**
-   Classify each thread into one action:
-   - **fix**: clear defect or requested change outside protected files, with no human pushback.
-   - **skip (author decision)**: the PR author (or a human maintainer) already replied defending
-     the code, explaining a conscious choice, or saying "won't fix". Do **not** touch that code.
-     If the author replied with specific guidance ("do X instead"), follow the author's guidance.
-   - **ask**: ambiguous, requires a design/product decision, touches protected files (`.github/`,
-     `.agents/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `go.mod`, `go.sum`), or needs a rebase
-     onto a moved base branch. Change nothing; reply with a concise question or blocker note.
+2. **Triage every unresolved thread (human replies are binding).**
+   Classify each thread into exactly one action:
+   - **fix**: clear defect or requested change outside protected paths, with no human pushback.
+   - **skip (author decision)**: on a **bot/AI** review thread, the PR author (or a human
+     maintainer) already replied defending the code, explaining a conscious choice, or saying
+     "won't fix". Do **not** touch that code.
+   - **skip (human discussion)**: on a **human reviewer's** thread, the PR author replied defending
+     the code. Do not edit the code, do not dismiss the reviewer, do not reply. Leave the thread
+     open for the two humans to settle.
+   - **ask**: ambiguous, requires a design/product decision, touches a protected path (see
+     **Protected paths**), or needs a rebase onto a moved base branch. Change nothing; reply with
+     a concise question or blocker note.
    - **none**: approval or praise with no code defect.
 
-   If no `fix` items exist, do not commit or push; post replies for any `ask` items and a short
-   summary comment (or `noop` if nothing needs a reply), then stop.
+   If the author replied with specific guidance ("do X instead"), follow the author's guidance over
+   the original review suggestion. A human reviewer's comment is never a plain dismissal: if you
+   doubt it and the author has not replied, the action is **ask**: state your reasoning as a
+   question and leave the thread open.
+
+   Stop immediately, without spending iterations, when the PR has no changed files, when every
+   unresolved thread is `skip`, `ask` or `none`, or when every `fix` item needs a protected path.
+   In that case do not commit or push; post replies for any `ask` items and a short summary
+   comment (or `noop` if nothing needs a reply), then stop.
 
 3. **Run the single-run loop inside the sandbox (max 3 iterations).**
    Resolve the PR's head branch name from the GitHub pull request tool and check it out cleanly
@@ -47,7 +77,8 @@ Never commit or post secrets or tokens.
    - **Fix**: apply only the `fix` items. Keep changes minimal; do not refactor unrelated code.
    - **Test & lint**: run targeted Go unit tests (`go test ./...` or touched packages) and any
      available linter (`golangci-lint run`). If the required Go toolchain is unavailable in the
-     sandbox, do not publish untested changes: revert and escalate as **ask**.
+     sandbox, do not publish untested changes: revert and escalate as **ask**, and stop instead of
+     spending further iterations on it.
    - **Self-review**: inspect `git diff` against the Dev Surface review rules (tests cover new
      logic, errors handled with actionable context, no leftovers or unused code, clean comments,
      resources closed on every path).
@@ -65,9 +96,13 @@ Never commit or post secrets or tokens.
    - Publish using the delivery safe output configured on this workflow (never force-push, never
      merge, never push to `main`).
    - Post one inline reply (`reply_to_pull_request_review_comment`) per handled unresolved thread:
-     - `fix`: summarize the change and the exact test/check run.
+     - `fix`: name the commit SHA (or the draft sub-PR in `ai-suggest-pr` mode), summarize the
+       change and the exact test/check run.
      - `ask`: state the exact ambiguity or blocker.
-     - `skip`: brief acknowledgement of the author's decision (skip if already acknowledged).
+     - `skip (author decision)`: brief acknowledgement of the author's decision, only on bot/AI
+       threads and only if no acknowledgement exists yet.
+     - `skip (human discussion)` and `none`: no reply.
      Leave threads unresolved so the reviewer or author resolves them.
    - Post one concise PR summary comment (`add_comment`) listing a table of
-     `thread | action | result`, iterations used (e.g. `2/3`), and checks run.
+     `thread | action | result` for every unresolved thread, including `skip` and `none`, with
+     iterations used (e.g. `2/3`) and checks run.

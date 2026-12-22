@@ -45,6 +45,27 @@ safe-outputs:
     max: 1
     if-no-changes: ignore
     protected-files: request-review
+    # Hard backstop for the canonical protectedPaths list in devsurface-ai
+    # skills/address-pr-review/references/factory-contract.yaml: stripped from the patch before any
+    # push, including paths gh-aw's built-in set does not know (Cargo.toml, generic *.lock /
+    # *.lock.json, requirements variants). The prompt marks such threads `ask`.
+    excluded-files:
+      - ".github/**"
+      - ".agents/**"
+      - ".claude/**"
+      - "**/AGENTS.md"
+      - "**/CLAUDE.md"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pnpm-lock.yaml"
+      - "**/pyproject.toml"
+      - "**/*requirements*.txt"
+      - "**/requirements*.in"
+      - "**/Cargo.toml"
+      - "**/*.lock"
+      - "**/*.lock.json"
     fallback-as-pull-request: true
   reply-to-pull-request-review-comment:
     max: 25
