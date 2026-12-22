@@ -1331,3 +1331,15 @@ func TestLoadConfig_RequestTimeout(t *testing.T) {
 		require.ErrorContains(t, err, "must not exceed 30m0s")
 	})
 }
+
+func TestLoadConfig_SchemaSampleSizeMustBePositive(t *testing.T) {
+	t.Setenv("NEO4J_MCP_TRANSPORT_MODE", "stdio")
+	t.Setenv("NEO4J_MCP_URI", "bolt://localhost:7687")
+	t.Setenv("NEO4J_MCP_USERNAME", "testuser")
+	t.Setenv("NEO4J_MCP_PASSWORD", "testpass")
+	t.Setenv("NEO4J_MCP_DATABASE", "neo4j")
+	t.Setenv("NEO4J_MCP_SCHEMA_SAMPLE_SIZE", "0")
+
+	_, err := LoadConfig(nil)
+	require.Error(t, err)
+}
