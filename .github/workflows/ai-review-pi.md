@@ -50,6 +50,9 @@ tools:
     toolsets: [context, repos, pull_requests]
 
 safe-outputs:
+  # Submit the review with a token whose events start workflows: the autofix loop triggers on the
+  # pull_request_review event, and reviews created with GITHUB_TOKEN start no workflow run.
+  github-token: ${{ secrets.GH_AW_CI_TRIGGER_TOKEN }}
   create-pull-request-review-comment:
     max: 15
   submit-pull-request-review:
