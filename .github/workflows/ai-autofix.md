@@ -4,33 +4,22 @@ description: |
   (max 3 iterations) on unresolved PR review comments, respects human author replies as binding
   context, pushes one verified commit to the triggering PR branch, and notifies Slack.
 
-# Trigger 1: a maintainer adds the `ai-autofix` label to a pull request (works on draft and ready PRs).
-# The label stays on the PR as the opt-in for the review -> fix loop; removing it stops the loop.
-# Trigger 2: a review (a COMMENT review by github-actions[bot] whose body carries `Reviewer: raik` or
-# `Reviewer: raik-pi`) is submitted on a PR that carries `ai-autofix`. Each fix run ends by asking the same
-# reviewer(s) to re-review, capped at 3 rounds.
+# Trigger: the `ai-autofix-run` label is added to a pull request that carries the `ai-autofix` opt-in label
+# (works on draft and ready PRs). `ai-autofix-run` is added by the review workflows' `trigger-autofix` job with
+# GH_AW_CI_TRIGGER_TOKEN, and by a maintainer to run autofix by hand; the label is removed again so the next
+# round can re-add it. The review itself stays a github-actions[bot] review, so the review event cannot be the
+# trigger: events created with GITHUB_TOKEN start no workflow run. Removing `ai-autofix` stops the loop. Each
+# fix run ends by asking the same reviewer(s) to re-review, capped at 3 rounds.
 on:
   label_command:
-    name: ai-autofix
+    name: ai-autofix-run
     events: [pull_request]
-    remove_label: false
-  pull_request_review:
-    types: [submitted]
 
-# Public repo guard: same-repo PRs only so fork PRs never reach AI secrets. Review events only count when
-# the reviewer marker is present and the reviewer is trusted (the review bot or a repo owner/member/
-# collaborator, since the review workflows submit with GH_AW_CI_TRIGGER_TOKEN), so no other review
-# workflow or outsider review starts a run.
+# Public repo guard: same-repo PRs only so fork PRs never reach AI secrets. The run only proceeds on a PR that
+# still carries the `ai-autofix` opt-in label.
 if: >-
   github.event.pull_request.head.repo.full_name == github.repository &&
-  (github.event_name != 'pull_request_review' ||
-  ((github.event.review.user.login == 'github-actions[bot]' ||
-  github.event.review.author_association == 'OWNER' ||
-  github.event.review.author_association == 'MEMBER' ||
-  github.event.review.author_association == 'COLLABORATOR') &&
-  github.event.review.state == 'commented' &&
-  contains(github.event.review.body, 'Reviewer: raik') &&
-  contains(github.event.pull_request.labels.*.name, 'ai-autofix')))
+  contains(github.event.pull_request.labels.*.name, 'ai-autofix')
 
 permissions:
   contents: read
@@ -128,10 +117,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_AW_CI_TRIGGER_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_BOT: ${{ vars.AI_REVIEW_BOT_LOGIN }}
         run: |
           set -euo pipefail
           reviews=$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate \
-            --jq '[.[] | select(.user.login == "github-actions[bot]") | (.body // "")] | join("\n")')
+            --jq '.[] | "\(.user.login)\t\((.body // "") | gsub("\n"; " "))"' \
+            | awk -F'\t' -v bot="$REVIEW_BOT" '$1 == "github-actions[bot]" || (bot != "" && $1 == bot) { print $2 }')
           labels=()
           grep -qE 'Reviewer: raik([^-]|$)' <<<"$reviews" && labels+=(raik) || true
           grep -qF 'Reviewer: raik-pi' <<<"$reviews" && labels+=(raik-pi) || true
@@ -180,18 +171,22 @@ Delivery mode: **push one verified commit directly to the triggering PR branch**
 
 ## Review loop (this workflow only)
 
-You run either because a person added `ai-autofix`, or because a reviewer submitted a review on a PR that has
-`ai-autofix`. The reviewers are two workflows that review when a person adds their label: `raik` (Claude) and
-`raik-pi` (Pi). Each starts its review summary with `Reviewer: raik` or `Reviewer: raik-pi`.
+You run because the `ai-autofix-run` label was added to a PR that has `ai-autofix`: the review workflows add
+it after a review, and a person can add it by hand. The reviewers are two workflows that review when a person
+adds their label: `raik` (Claude) and `raik-pi` (Pi). Each starts its review summary with `Reviewer: raik` or
+`Reviewer: raik-pi`.
 
-Before step 1 of the protocol, count the PR comments **authored by `github-actions[bot]`** that contain the
-marker `<!-- ai-autofix-round -->`. That count is the number of rounds already run. Ignore the marker in
-comments by anyone else, so a copied marker cannot move the count.
+Before step 1 of the protocol, count the PR comments **authored by `github-actions[bot]`** that contain both
+markers `<!-- ai-autofix-round -->` and `<!-- ai-autofix-push -->`. That count is the number of rounds that
+pushed a commit. A run that pushed nothing does not count, so two reviews on the same PR (raik and raik-pi) do
+not use up the budget. Ignore both markers in comments by anyone else, so a copied marker cannot move the count.
 
 - **3 or more:** change nothing. Post one `add_comment` saying the autofix loop reached its limit of 3 rounds
-  and a human should take over (include the marker), then stop.
+  and a human should take over (include `<!-- ai-autofix-round -->` but not `<!-- ai-autofix-push -->`), then
+  stop.
 - **Otherwise** this is round `count + 1`. Include `<!-- ai-autofix-round -->` and `Round N/3` in the summary
-  comment of step 4.
+  comment of step 4, and add `<!-- ai-autofix-push -->` to that comment **only when this run pushed a commit**
+  through `push_to_pull_request_branch`.
 
 Every run posts that summary comment, including runs with nothing to fix or nothing in scope; never end a run
 with `noop` alone, because the marker is the round count. A run that dies before posting does not count.
