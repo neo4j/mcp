@@ -171,18 +171,22 @@ Delivery mode: **push one verified commit directly to the triggering PR branch**
 
 ## Review loop (this workflow only)
 
-You run either because a person added `ai-autofix`, or because a reviewer submitted a review on a PR that has
-`ai-autofix`. The reviewers are two workflows that review when a person adds their label: `raik` (Claude) and
-`raik-pi` (Pi). Each starts its review summary with `Reviewer: raik` or `Reviewer: raik-pi`.
+You run because the `ai-autofix-run` label was added to a PR that has `ai-autofix`: the review workflows add
+it after a review, and a person can add it by hand. The reviewers are two workflows that review when a person
+adds their label: `raik` (Claude) and `raik-pi` (Pi). Each starts its review summary with `Reviewer: raik` or
+`Reviewer: raik-pi`.
 
-Before step 1 of the protocol, count the PR comments **authored by `github-actions[bot]`** that contain the
-marker `<!-- ai-autofix-round -->`. That count is the number of rounds already run. Ignore the marker in
-comments by anyone else, so a copied marker cannot move the count.
+Before step 1 of the protocol, count the PR comments **authored by `github-actions[bot]`** that contain both
+markers `<!-- ai-autofix-round -->` and `<!-- ai-autofix-push -->`. That count is the number of rounds that
+pushed a commit. A run that pushed nothing does not count, so two reviews on the same PR (raik and raik-pi) do
+not use up the budget. Ignore both markers in comments by anyone else, so a copied marker cannot move the count.
 
 - **3 or more:** change nothing. Post one `add_comment` saying the autofix loop reached its limit of 3 rounds
-  and a human should take over (include the marker), then stop.
+  and a human should take over (include `<!-- ai-autofix-round -->` but not `<!-- ai-autofix-push -->`), then
+  stop.
 - **Otherwise** this is round `count + 1`. Include `<!-- ai-autofix-round -->` and `Round N/3` in the summary
-  comment of step 4.
+  comment of step 4, and add `<!-- ai-autofix-push -->` to that comment **only when this run pushed a commit**
+  through `push_to_pull_request_branch`.
 
 Every run posts that summary comment, including runs with nothing to fix or nothing in scope; never end a run
 with `noop` alone, because the marker is the round count. A run that dies before posting does not count.
