@@ -18,6 +18,7 @@ if: ${{ github.event.pull_request.merged == true && github.event.pull_request.he
 permissions:
   contents: read
   pull-requests: read
+  id-token: write
 
 timeout-minutes: 30
 
@@ -25,6 +26,13 @@ max-ai-credits: 250
 
 engine:
   id: claude
+  auth:
+    type: github-oidc
+    provider: anthropic
+    federation-rule-id: ${{ vars.AI_REVIEW_ANTHROPIC_FEDERATION_RULE_ID }}
+    organization-id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+    service-account-id: ${{ vars.AI_REVIEW_ANTHROPIC_SERVICE_ACCOUNT_ID }}
+    workspace-id: ${{ vars.OMNI_PLATFORM_ANTHROPIC_WORKSPACE_ID }}
 
 tools:
   github:
