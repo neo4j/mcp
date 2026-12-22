@@ -33,10 +33,21 @@ const (
 )
 
 // GetSchemaHandler returns a handler function for the get_schema tool
-func GetSchemaHandler(deps *tools.ToolDependencies, schemaSampleSize int32) mcp.ToolHandlerFor[struct{}, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-		return handleGetSchema(ctx, deps, schemaSampleSize)
+func GetSchemaHandler(deps *tools.ToolDependencies, schemaSampleSize int32) mcp.ToolHandlerFor[GetSchemaInput, any] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, args GetSchemaInput) (*mcp.CallToolResult, any, error) {
+		return handleGetSchema(ctx, deps, resolveSampleSize(args.SampleSize, schemaSampleSize))
 	}
+}
+
+// resolveSampleSize resolves the sample size for the schema query.
+func resolveSampleSize(requested *int32, fallback int32) int32 {
+	if requested == nil {
+		return fallback
+	}
+	if *requested > 1000 {
+		return 1000
+	}
+	return *requested
 }
 
 // handleGetSchema retrieves Neo4j schema information using APOC

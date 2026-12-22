@@ -47,7 +47,7 @@ func TestGetSchema(t *testing.T) {
 	}
 
 	getSchema := cypher.GetSchemaHandler(tc.Deps, 100)
-	res := helpers.CallTool(tc, getSchema, struct{}{})
+	res := helpers.CallTool(tc, getSchema, cypher.GetSchemaInput{})
 
 	var schemaEntries []SchemaItem
 	tc.ParseJSONResponse(res, &schemaEntries)
@@ -100,7 +100,7 @@ func TestGetSchemaExcludesBloomMetadata(t *testing.T) {
 	})
 
 	getSchema := cypher.GetSchemaHandler(tc.Deps, 100)
-	res := helpers.CallTool(tc, getSchema, struct{}{})
+	res := helpers.CallTool(tc, getSchema, cypher.GetSchemaInput{})
 
 	var schemaEntries []SchemaItem
 	tc.ParseJSONResponse(res, &schemaEntries)

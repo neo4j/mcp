@@ -4,10 +4,13 @@
 package cypher
 
 import (
-	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/neo4j/mcp/internal/tools"
 )
+
+type GetSchemaInput struct {
+	SampleSize *int32 `json:"sampleSize,omitempty" jsonschema:"Optional number of nodes sampled per label when inferring the schema. Defaults to the sample size configured on the server."`
+}
 
 func GetSchemaSpec() *mcp.Tool {
 	return &mcp.Tool{
@@ -21,12 +24,6 @@ func GetSchemaSpec() *mcp.Tool {
 			DestructiveHint: tools.BoolPtr(false),
 			IdempotentHint:  true,
 			OpenWorldHint:   tools.BoolPtr(true),
-		},
-		// Set explicitly rather than left nil otherwise "properties" is omitted entirely
-		// which breaks OpenAI API compatibility (see issue #157).
-		InputSchema: &jsonschema.Schema{
-			Type:       "object",
-			Properties: map[string]*jsonschema.Schema{},
 		},
 	}
 }

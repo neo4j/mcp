@@ -66,7 +66,30 @@ func TestGetSchemaHandler(t *testing.T) {
 		}
 
 		handler := cypher.GetSchemaHandler(deps, 100)
-		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, struct{}{})
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{})
+
+		if err != nil {
+			t.Errorf("Expected no error, got: %v", err)
+		}
+		if result == nil || result.IsError {
+			t.Error("Expected success result")
+		}
+	})
+
+	t.Run("sample size override", func(t *testing.T) {
+		mockDB := db.NewMockService(ctrl)
+		mockDB.EXPECT().
+			ExecuteReadQuery(gomock.Any(), gomock.Any(), gomock.Eq(map[string]any{"sampleSize": int32(500)})).
+			Return([]*neo4j.Record{}, nil)
+
+		deps := &tools.ToolDependencies{
+			DBService:        mockDB,
+			AnalyticsService: analyticsService,
+		}
+
+		handler := cypher.GetSchemaHandler(deps, 100)
+		sampleSize := int32(500)
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{SampleSize: &sampleSize})
 
 		if err != nil {
 			t.Errorf("Expected no error, got: %v", err)
@@ -88,7 +111,7 @@ func TestGetSchemaHandler(t *testing.T) {
 		}
 
 		handler := cypher.GetSchemaHandler(deps, 100)
-		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, struct{}{})
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{})
 
 		if err != nil {
 			t.Errorf("Expected no error from handler, got: %v", err)
@@ -105,7 +128,7 @@ func TestGetSchemaHandler(t *testing.T) {
 		}
 
 		handler := cypher.GetSchemaHandler(deps, 100)
-		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, struct{}{})
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{})
 
 		if err != nil {
 			t.Errorf("Expected no error from handler, got: %v", err)
@@ -127,7 +150,7 @@ func TestGetSchemaHandler(t *testing.T) {
 		}
 
 		handler := cypher.GetSchemaHandler(deps, 100)
-		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, struct{}{})
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{})
 
 		if err != nil {
 			t.Errorf("Expected no error from handler, got: %v", err)
@@ -172,7 +195,7 @@ func TestGetSchemaHandler(t *testing.T) {
 		}
 
 		handler := cypher.GetSchemaHandler(deps, 100)
-		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, struct{}{})
+		result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{})
 
 		if err != nil {
 			t.Errorf("Expected no error from handler, got: %v", err)
@@ -616,7 +639,7 @@ func TestGetSchemaProcessing(t *testing.T) {
 			}
 
 			handler := cypher.GetSchemaHandler(deps, 100)
-			result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, struct{}{})
+			result, _, err := handler(context.Background(), &mcp.CallToolRequest{}, cypher.GetSchemaInput{})
 
 			if err != nil {
 				t.Fatalf("Expected no error, got: %v", err)
