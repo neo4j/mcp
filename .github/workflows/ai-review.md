@@ -37,9 +37,6 @@ tools:
 network: defaults
 
 safe-outputs:
-  # Submit the review with a token whose events start workflows: the autofix loop triggers on the
-  # pull_request_review event, and reviews created with GITHUB_TOKEN start no workflow run.
-  github-token: ${{ secrets.GH_AW_CI_TRIGGER_TOKEN }}
   create-pull-request-review-comment:
     max: 15
   submit-pull-request-review:
@@ -60,6 +57,25 @@ safe-outputs:
     create-issue: false
 
 jobs:
+  # Hands the review to the autofix workflow: a label added with GITHUB_TOKEN starts no workflow run, so the
+  # `ai-autofix-run` label is added with GH_AW_CI_TRIGGER_TOKEN. The review itself stays a github-actions[bot]
+  # review. Only PRs that opted in with the `ai-autofix` label are handed over.
+  trigger-autofix:
+    needs: [detection, safe_outputs]
+    if: >-
+      needs.safe_outputs.result == 'success' &&
+      contains(github.event.pull_request.labels.*.name, 'ai-autofix')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Request an autofix round
+        env:
+          GH_TOKEN: ${{ secrets.GH_AW_CI_TRIGGER_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f 'labels[]=ai-autofix-run'
   # Status-only notification: runs even when detection flags or fails (see gh-aw custom-job detection gates).
   notify-slack:
     needs: [agent, detection, safe_outputs]
