@@ -176,20 +176,21 @@ it after a review, and a person can add it by hand. The reviewers are two workfl
 adds their label: `raik` (Claude) and `raik-pi` (Pi). Each starts its review summary with `Reviewer: raik` or
 `Reviewer: raik-pi`.
 
-Before step 1 of the protocol, count the PR comments **authored by `github-actions[bot]`** that contain both
-markers `<!-- ai-autofix-round -->` and `<!-- ai-autofix-push -->`. That count is the number of rounds that
-pushed a commit. A run that pushed nothing does not count, so two reviews on the same PR (raik and raik-pi) do
-not use up the budget. Ignore both markers in comments by anyone else, so a copied marker cannot move the count.
+Before step 1 of the protocol, count the PR comments **authored by `github-actions[bot]`** whose body contains
+both the heading `## AI PR autofix: Round ` and the line `Pushed commit`. That count is the number of rounds
+that pushed a commit. A run that pushed nothing does not count, so two reviews on the same PR (raik and
+raik-pi) do not use up the budget. Ignore matching text in comments by anyone else, so a copied line cannot
+move the count. (Visible text, not HTML comments: HTML comments in your comment are stripped before posting.)
 
-- **3 or more:** change nothing. Post one `add_comment` saying the autofix loop reached its limit of 3 rounds
-  and a human should take over (include `<!-- ai-autofix-round -->` but not `<!-- ai-autofix-push -->`), then
-  stop.
-- **Otherwise** this is round `count + 1`. Include `<!-- ai-autofix-round -->` and `Round N/3` in the summary
-  comment of step 4, and add `<!-- ai-autofix-push -->` to that comment **only when this run pushed a commit**
-  through `push_to_pull_request_branch`.
+- **3 or more:** change nothing. Post one `add_comment` headed `## AI PR autofix: round limit reached` saying
+  the autofix loop reached its limit of 3 rounds and a human should take over, with no `Pushed commit` line,
+  then stop.
+- **Otherwise** this is round `count + 1`. Head the summary comment of step 4 `## AI PR autofix: Round N/3`,
+  and add a line `Pushed commit <sha>` to it **only when this run pushed a commit** through
+  `push_to_pull_request_branch`.
 
 Every run posts that summary comment, including runs with nothing to fix or nothing in scope; never end a run
-with `noop` alone, because the marker is the round count. A run that dies before posting does not count.
+with `noop` alone, because that comment is the round count. A run that dies before posting does not count.
 
 A thread whose last reply is your own earlier autofix reply and has no newer comment is handled: do not act on it
 again. This keeps a second review event of the same round from repeating the first run's work.
