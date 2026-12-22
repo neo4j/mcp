@@ -1,0 +1,32 @@
+name: debug review event
+
+# TEMPORARY: dumps the pull_request_review payload fields used by the ai-autofix gate.
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump payload fields
+        env:
+          STATE: "${{ github.event.review.state }}"
+          ASSOC: "${{ github.event.review.author_association }}"
+          LOGIN: "${{ github.event.review.user.login }}"
+          HAS_MARKER: "${{ contains(github.event.review.body, 'Reviewer: raik') }}"
+          LABELS: "${{ join(github.event.pull_request.labels.*.name, ',') }}"
+          HEAD_REPO: "${{ github.event.pull_request.head.repo.full_name }}"
+          REPO: "${{ github.repository }}"
+          STACK: "${{ toJSON(github.event.pull_request.stack) }}"
+        run: |
+          echo "state=[$STATE]"
+          echo "assoc=[$ASSOC]"
+          echo "login=[$LOGIN]"
+          echo "has_marker=[$HAS_MARKER]"
+          echo "labels=[$LABELS]"
+          echo "head_repo=[$HEAD_REPO] repo=[$REPO]"
+          echo "stack=[$STACK]"

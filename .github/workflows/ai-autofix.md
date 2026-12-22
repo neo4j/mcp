@@ -28,7 +28,6 @@ if: >-
   github.event.review.author_association == 'OWNER' ||
   github.event.review.author_association == 'MEMBER' ||
   github.event.review.author_association == 'COLLABORATOR') &&
-  github.event.review.state == 'commented' &&
   contains(github.event.review.body, 'Reviewer: raik') &&
   contains(github.event.pull_request.labels.*.name, 'ai-autofix')))
 
