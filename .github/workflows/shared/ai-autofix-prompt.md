@@ -4,7 +4,6 @@
 <!--
 Shared AI PR autofix loop instructions for neo4j/mcp, imported by:
   - ai-autofix.md    (`ai-autofix` label -> push one verified commit to the PR branch)
-  - ai-suggest-pr.md (`ai-suggest-pr` label -> open a draft sub-PR targeting the PR head branch)
 
 Aligned with devsurface-ai (skills/address-pr-review/SKILL.md + references/autofix-loop.md +
 references/factory-contract.yaml) and the Dev Surface review rules. Read at run time from the
@@ -96,8 +95,7 @@ Never commit or post secrets or tokens.
    - Publish using the delivery safe output configured on this workflow (never force-push, never
      merge, never push to `main`).
    - Post one inline reply (`reply_to_pull_request_review_comment`) per handled unresolved thread:
-     - `fix`: name the commit SHA (or the draft sub-PR in `ai-suggest-pr` mode), summarize the
-       change and the exact test/check run.
+     - `fix`: name the commit SHA, summarize the change and the exact test/check run.
      - `ask`: state the exact ambiguity or blocker.
      - `skip (author decision)`: brief acknowledgement of the author's decision, only on bot/AI
        threads and only if no acknowledgement exists yet.
