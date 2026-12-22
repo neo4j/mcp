@@ -129,13 +129,13 @@ func isValidHostname(host string) bool {
 	return true
 }
 
-// String returns the entry as host[:port], for logging and error messages.
+// String returns the entry as host:port (IPv6 hosts are bracketed), for logging and error messages.
 func (a AllowedURI) String() string {
 	host := a.host
 	if a.wildcard {
 		host = "*" + host
 	}
-	return host + ":" + a.port
+	return net.JoinHostPort(host, a.port)
 }
 
 // Allows reports whether host and port match an entry. An empty port is treated as 7687.
