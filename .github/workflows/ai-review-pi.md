@@ -73,8 +73,10 @@ safe-outputs:
     create-issue: false
 
 jobs:
+  # Status-only notification: runs even when detection flags or fails (see gh-aw custom-job detection gates).
   notify-slack:
-    needs: [safe_outputs]
+    needs: [agent, detection, safe_outputs]
+    detection-gate: status-only
     if: ${{ always() && needs.safe_outputs.result == 'success' && vars.AI_SLACK_CHANNEL != '' }}
     runs-on: ubuntu-latest
     permissions:
@@ -104,3 +106,5 @@ jobs:
 # AI PR review (Pi, Fireworks)
 
 Review pull request #${{ github.event.pull_request.number }} in `${{ github.repository }}`.
+
+Start the summary of the `submit_pull_request_review` call with the line `Reviewer: raik-pi`.
