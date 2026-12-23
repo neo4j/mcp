@@ -288,6 +288,11 @@ func LoadConfig(cliOverrides *CLIOverrides) (*Config, error) {
 		}
 	}
 
+	// reject a sample size that is zero or negative
+	if cfg.SchemaSampleSize <= 0 {
+		return nil, fmt.Errorf("invalid schema sample size %d: must be positive", cfg.SchemaSampleSize)
+	}
+
 	cfg.HTTPAllowedURIs, err = ParseAllowedURIs(allowedURIs)
 	if err != nil {
 		return nil, fmt.Errorf("invalid NEO4J_MCP_HTTP_ALLOWED_URIS: %w", err)

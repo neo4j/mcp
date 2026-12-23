@@ -1331,3 +1331,30 @@ func TestLoadConfig_RequestTimeout(t *testing.T) {
 		require.ErrorContains(t, err, "must not exceed 30m0s")
 	})
 }
+
+func TestLoadConfig_SchemaSampleSizeMustBePositive(t *testing.T) {
+	tests := []struct {
+		name      string
+		env       string
+		overrides *CLIOverrides
+		wantErr   string
+	}{
+		{name: "zero from env", env: "0", wantErr: "invalid schema sample size 0: must be positive"},
+		{name: "negative from env", env: "-5", wantErr: "invalid schema sample size -5: must be positive"},
+		{name: "negative from CLI flag", env: "100", overrides: &CLIOverrides{SchemaSampleSize: "-5"}, wantErr: "invalid schema sample size -5: must be positive"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NEO4J_MCP_TRANSPORT_MODE", "stdio")
+			t.Setenv("NEO4J_MCP_URI", "bolt://localhost:7687")
+			t.Setenv("NEO4J_MCP_USERNAME", "testuser")
+			t.Setenv("NEO4J_MCP_PASSWORD", "testpass")
+			t.Setenv("NEO4J_MCP_DATABASE", "neo4j")
+			t.Setenv("NEO4J_MCP_SCHEMA_SAMPLE_SIZE", tt.env)
+
+			_, err := LoadConfig(tt.overrides)
+			require.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
