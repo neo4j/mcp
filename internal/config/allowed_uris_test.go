@@ -325,3 +325,25 @@ func TestAllowedURIs_Allows(t *testing.T) {
 		})
 	}
 }
+
+func TestAllowedURI_String(t *testing.T) {
+	tests := []struct {
+		name    string
+		allowed string
+		want    string
+	}{
+		{name: "hostname with port", allowed: "db.example.com:7473", want: "db.example.com:7473"},
+		{name: "wildcard with default port", allowed: "*.databases.neo4j.io", want: "*.databases.neo4j.io:7687"},
+		{name: "IPv4 with port", allowed: "10.0.0.1:7474", want: "10.0.0.1:7474"},
+		{name: "bracketed IPv6 with port", allowed: "[fd00::1]:7687", want: "[fd00::1]:7687"},
+		{name: "bare IPv6 gets default port", allowed: "fd00::1", want: "[fd00::1]:7687"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			allowed, err := ParseAllowedURIs(tt.allowed)
+			require.NoError(t, err)
+			require.Len(t, allowed, 1)
+			assert.Equal(t, tt.want, allowed[0].String())
+		})
+	}
+}
