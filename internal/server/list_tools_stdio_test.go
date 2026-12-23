@@ -206,8 +206,8 @@ func TestNeo4jMCPServerStdioModeGDSGating(t *testing.T) {
 			AnyTimes().Return([]*neo4j.Record{{Keys: []string{"first"}, Values: []any{int64(1)}}}, nil)
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "SHOW PROCEDURES YIELD name WHERE name = 'apoc.meta.schema' RETURN count(name) > 0 AS apocMetaSchemaAvailable", gomock.Any()).
 			AnyTimes().Return([]*neo4j.Record{{Keys: []string{"apocMetaSchemaAvailable"}, Values: []any{bool(true)}}}, nil)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "RETURN gds.version() as gdsVersion", gomock.Any()).
-			AnyTimes().Return(nil, errGDSNotInstalled)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gdsAvailableQuery, gomock.Any()).
+			AnyTimes().Return(gdsAvailableRecords(false), nil)
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "CALL dbms.components()", gomock.Any()).
 			AnyTimes().Return(nil, nil)
 
@@ -234,8 +234,8 @@ func TestNeo4jMCPServerStdioModeGDSGating(t *testing.T) {
 			AnyTimes().Return([]*neo4j.Record{{Keys: []string{"first"}, Values: []any{int64(1)}}}, nil)
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "SHOW PROCEDURES YIELD name WHERE name = 'apoc.meta.schema' RETURN count(name) > 0 AS apocMetaSchemaAvailable", gomock.Any()).
 			AnyTimes().Return([]*neo4j.Record{{Keys: []string{"apocMetaSchemaAvailable"}, Values: []any{bool(true)}}}, nil)
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "RETURN gds.version() as gdsVersion", gomock.Any()).
-			AnyTimes().Return(nil, errGDSNotInstalled)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gdsAvailableQuery, gomock.Any()).
+			AnyTimes().Return(gdsAvailableRecords(false), nil)
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "CALL dbms.components()", gomock.Any()).
 			AnyTimes().Return(nil, nil)
 
@@ -272,7 +272,7 @@ func TestNeo4jMCPServerStdioModeGDSGating(t *testing.T) {
 				AnyTimes().Return([]*neo4j.Record{{Keys: []string{"first"}, Values: []any{int64(1)}}}, nil)
 			mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "SHOW PROCEDURES YIELD name WHERE name = 'apoc.meta.schema' RETURN count(name) > 0 AS apocMetaSchemaAvailable", gomock.Any()).
 				AnyTimes().Return([]*neo4j.Record{{Keys: []string{"apocMetaSchemaAvailable"}, Values: []any{bool(true)}}}, nil)
-			mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "RETURN gds.version() as gdsVersion", gomock.Any()).
+			mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gdsAvailableQuery, gomock.Any()).
 				Times(1).Return(nil, &neo4j.ConnectivityError{Inner: errors.New("connection refused")})
 			mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "CALL dbms.components()", gomock.Any()).
 				AnyTimes().Return(nil, nil)
@@ -303,7 +303,7 @@ func TestNeo4jMCPServerStdioModeGDSGating(t *testing.T) {
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "SHOW PROCEDURES YIELD name WHERE name = 'apoc.meta.schema' RETURN count(name) > 0 AS apocMetaSchemaAvailable", gomock.Any()).
 			AnyTimes().Return([]*neo4j.Record{{Keys: []string{"apocMetaSchemaAvailable"}, Values: []any{bool(true)}}}, nil)
 		// Zero calls expected: list-gds-procedures isn't in Config.Tools so toolsListMiddleware should never probe GDS availability.
-		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "RETURN gds.version() as gdsVersion", gomock.Any()).Times(0)
+		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gdsAvailableQuery, gomock.Any()).Times(0)
 		mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "CALL dbms.components()", gomock.Any()).
 			AnyTimes().Return(nil, nil)
 
@@ -342,13 +342,13 @@ func listRegisteredTools(t *testing.T, s *server.Neo4jMCPServer) []*mcp.Tool {
 	return listToolsResponse.Tools
 }
 
-// errGDSNotInstalled is what Neo4j returns for RETURN gds.version() when GDS is not installed.
-var errGDSNotInstalled = &neo4j.Neo4jError{
-	Code: "Neo.ClientError.Statement.SyntaxError",
-	Msg:  "Unknown function 'gds.version'",
+const gdsAvailableQuery = "SHOW PROCEDURES YIELD name WHERE name STARTS WITH 'gds.' RETURN count(name) > 0 AS gdsAvailable"
+
+func gdsAvailableRecords(available bool) []*neo4j.Record {
+	return []*neo4j.Record{{Keys: []string{"gdsAvailable"}, Values: []any{available}}}
 }
 
-// newToolRegisterMockDB returns a mock DB covering the client handshake, with a specified number of "gds.version()" queries.
+// newToolRegisterMockDB returns a mock DB covering the client handshake, with a specified number of GDS availability checks.
 func newToolRegisterMockDB(ctrl *gomock.Controller, gdsQueries int) *db.MockService {
 	mockDB := db.NewMockService(ctrl)
 	mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "RETURN 1 as first", gomock.Any()).Times(1).Return([]*neo4j.Record{
@@ -358,9 +358,7 @@ func newToolRegisterMockDB(ctrl *gomock.Controller, gdsQueries int) *db.MockServ
 		{Keys: []string{"apocMetaSchemaAvailable"}, Values: []any{bool(true)}},
 	}, nil)
 	mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "CALL dbms.components()", gomock.Any()).Times(1)
-	mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), "RETURN gds.version() as gdsVersion", gomock.Any()).Times(gdsQueries).Return([]*neo4j.Record{
-		{Keys: []string{"gdsVersion"}, Values: []any{string("2.22.0")}},
-	}, nil)
+	mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), gdsAvailableQuery, gomock.Any()).Times(gdsQueries).Return(gdsAvailableRecords(true), nil)
 	mockDB.EXPECT().ExecuteWriteQuery(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	mockDB.EXPECT().GetQueryType(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).Times(0)
