@@ -417,9 +417,11 @@ func (s *Neo4jMCPServer) verifyRequirements(ctx context.Context) error {
 }
 
 // checkGDSAvailable reports whether GDS is available on the Neo4j instance targeted by ctx.
+// It does not call gds.version(): on remote-ops-only instances (Aura Graph Analytics) that
+// function is a stub that throws, so procedure presence is checked via SHOW PROCEDURES instead.
 func (s *Neo4jMCPServer) checkGDSAvailable(ctx context.Context) (bool, error) {
-	// Call gds.version procedure to determine if GDS is installed
-	records, err := s.dbService.ExecuteReadQuery(ctx, "RETURN gds.version() as gdsVersion", nil)
+	checkGDSQuery := "SHOW PROCEDURES YIELD name WHERE name STARTS WITH 'gds.' RETURN count(name) > 0 AS gdsAvailable"
+	records, err := s.dbService.ExecuteReadQuery(ctx, checkGDSQuery, nil)
 	if err != nil {
 		if isConnectivityOrAuthError(err) {
 			return false, err
@@ -428,7 +430,7 @@ func (s *Neo4jMCPServer) checkGDSAvailable(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	if len(records) == 1 && len(records[0].Values) == 1 {
-		if _, ok := records[0].Values[0].(string); ok {
+		if available, ok := records[0].Values[0].(bool); ok && available {
 			slog.Info("GDS capability verified")
 			return true, nil
 		}
