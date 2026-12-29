@@ -1,0 +1,3 @@
+kind: Patch
+body: 'CLI: error messages for configuration flags no longer include the flag''s value, so secrets such as the `--password` value are not printed to the terminal or logs. Configuration flags now also accept the `--flag=value` form, which allows values that begin with a dash (for example a password).'
+time: 2026-12-29T16:37:00.000000000Z

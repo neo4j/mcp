@@ -194,8 +194,20 @@ func HandleArgs(version string) {
 	for i < len(os.Args) {
 		arg := os.Args[i]
 
-		// Allow configuration flags to be parsed by the flag package
-		if slices.Contains(argsSlice, arg) {
+		// Allow configuration flags to be parsed by the flag package.
+		// Both the "--flag value" and "--flag=value" forms are accepted; the
+		// flag package only supports values beginning with "-" in the
+		// "--flag=value" form.
+		flagName := arg
+		if eq := strings.Index(arg, "="); eq >= 0 {
+			flagName = arg[:eq]
+		}
+		if slices.Contains(argsSlice, flagName) {
+			if flagName != arg {
+				// "--flag=value" form: the value is part of this argument, skip it
+				i++
+				continue
+			}
 			// Check if there's a value following the flag
 			if i+1 >= len(os.Args) {
 				err = fmt.Errorf("%s requires a value", arg)
@@ -204,7 +216,9 @@ func HandleArgs(version string) {
 			// Check if next argument is another flag (starts with -)
 			nextArg := os.Args[i+1]
 			if strings.HasPrefix(nextArg, "-") {
-				err = fmt.Errorf("%s requires a value (got flag %s instead)", arg, nextArg)
+				// Never include the next argument in the message: it may be the
+				// intended value of a flag that holds a secret (e.g. a password)
+				err = fmt.Errorf("%s requires a value (if the value begins with '-', use the %s=value form)", arg, arg)
 				break
 			}
 			// Safe to skip flag and value - let flag package handle them
@@ -224,7 +238,15 @@ func HandleArgs(version string) {
 				// Stop processing our flags, let flag package handle the rest
 				i = len(os.Args)
 			} else {
-				err = fmt.Errorf("unknown flag or argument: %s", arg)
+				// Report at most the flag name: a "--flag=value" argument may
+				// carry a secret, so the value must not reach the message
+				displayArg := arg
+				if strings.HasPrefix(arg, "-") {
+					if eq := strings.Index(arg, "="); eq >= 0 {
+						displayArg = arg[:eq]
+					}
+				}
+				err = fmt.Errorf("unknown flag or argument: %s", displayArg)
 				i++
 			}
 		}

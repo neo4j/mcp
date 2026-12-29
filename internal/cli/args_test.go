@@ -61,6 +61,7 @@ func TestHandleArgs(t *testing.T) {
 		expectedExitCode int
 		expectedOutput   string
 		expectedStderr   string
+		forbiddenStderr  string
 	}{
 		{
 			name:             "no flags",
@@ -110,6 +111,14 @@ func TestHandleArgs(t *testing.T) {
 			expectedStderr:   "unknown flag or argument: -x",
 		},
 		{
+			name:             "unknown flag with a value is reported without the value",
+			args:             []string{testProgramName, "--passsword=-fake-pass"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "unknown flag or argument: --passsword",
+			forbiddenStderr:  "-fake-pass",
+		},
+		{
 			name:             "version flag with extra arguments",
 			args:             []string{testProgramName, "-v", "extra"},
 			version:          testVersion,
@@ -144,6 +153,12 @@ func TestHandleArgs(t *testing.T) {
 			expectedExitCode: -1,
 		},
 		{
+			name:             "uri using the equals form",
+			args:             []string{testProgramName, "--uri=bolt://localhost:7687"},
+			version:          testVersion,
+			expectedExitCode: -1,
+		},
+		{
 			name:             "username",
 			args:             []string{testProgramName, "--username", "neo4j"},
 			version:          testVersion,
@@ -154,6 +169,28 @@ func TestHandleArgs(t *testing.T) {
 			args:             []string{testProgramName, "--password", "password"},
 			version:          testVersion,
 			expectedExitCode: -1,
+		},
+		{
+			name:             "password value beginning with a dash is not revealed in the error",
+			args:             []string{testProgramName, "--password", "-fake-pass"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "--password requires a value",
+			forbiddenStderr:  "-fake-pass",
+		},
+		{
+			name:             "password followed by another flag remains an error",
+			args:             []string{testProgramName, "--password", "--database"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "--password requires a value",
+		},
+		{
+			name:             "password beginning with a dash using the equals form",
+			args:             []string{testProgramName, "--password=-fake-pass"},
+			version:          testVersion,
+			expectedExitCode: -1,
+			forbiddenStderr:  "-fake-pass",
 		},
 		{
 			name:             "database",
@@ -299,6 +336,9 @@ func TestHandleArgs(t *testing.T) {
 			}
 			if tt.expectedStderr != "" && !strings.Contains(stderr, tt.expectedStderr) {
 				t.Errorf("stderr: got %q, want to contain %q", stderr, tt.expectedStderr)
+			}
+			if tt.forbiddenStderr != "" && strings.Contains(stderr, tt.forbiddenStderr) {
+				t.Errorf("stderr: got %q, must not contain %q", stderr, tt.forbiddenStderr)
 			}
 			if tt.expectedOutput != "" && !strings.Contains(stdout, tt.expectedOutput) {
 				t.Errorf("stdout: got %q, want to contain %q", stdout, tt.expectedOutput)
