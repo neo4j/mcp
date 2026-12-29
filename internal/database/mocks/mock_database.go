@@ -41,6 +41,21 @@ func (m *MockService) EXPECT() *MockServiceMockRecorder {
 	return m.recorder
 }
 
+// ContainsTerminateTransactions mocks base method.
+func (m *MockService) ContainsTerminateTransactions(ctx context.Context, cypher string, params map[string]any) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ContainsTerminateTransactions", ctx, cypher, params)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ContainsTerminateTransactions indicates an expected call of ContainsTerminateTransactions.
+func (mr *MockServiceMockRecorder) ContainsTerminateTransactions(ctx, cypher, params any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ContainsTerminateTransactions", reflect.TypeOf((*MockService)(nil).ContainsTerminateTransactions), ctx, cypher, params)
+}
+
 // ExecuteReadQuery mocks base method.
 func (m *MockService) ExecuteReadQuery(ctx context.Context, cypher string, params map[string]any) ([]*neo4j.Record, error) {
 	m.ctrl.T.Helper()
