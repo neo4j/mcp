@@ -61,6 +61,7 @@ func TestHandleArgs(t *testing.T) {
 		expectedExitCode int
 		expectedOutput   string
 		expectedStderr   string
+		forbiddenStderr  string
 	}{
 		{
 			name:             "no flags",
@@ -110,18 +111,36 @@ func TestHandleArgs(t *testing.T) {
 			expectedStderr:   "unknown flag or argument: -x",
 		},
 		{
+			name:             "mistyped flag after another value is still named",
+			args:             []string{testProgramName, "--database", "neo4j", "--pasword=fake"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "unknown flag or argument: --pasword",
+			forbiddenStderr:  "fake",
+		},
+		{
+			name:             "unknown flag with a value is reported without the value",
+			args:             []string{testProgramName, "--passsword=-fake-pass"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "unknown flag or argument: --passsword",
+			forbiddenStderr:  "-fake-pass",
+		},
+		{
 			name:             "version flag with extra arguments",
 			args:             []string{testProgramName, "-v", "extra"},
 			version:          testVersion,
 			expectedExitCode: 1,
-			expectedStderr:   "unknown flag or argument: extra",
+			expectedStderr:   "unexpected argument at position 2",
+			forbiddenStderr:  "extra",
 		},
 		{
 			name:             "version flag at end",
 			args:             []string{testProgramName, "extra", "-v"},
 			version:          testVersion,
 			expectedExitCode: 1,
-			expectedStderr:   "unknown flag or argument: extra",
+			expectedStderr:   "unexpected argument at position 1",
+			forbiddenStderr:  "extra",
 		},
 		{
 			name:             "help and version flags together - help takes precedence",
@@ -135,11 +154,25 @@ func TestHandleArgs(t *testing.T) {
 			args:             []string{testProgramName, "extra", "-h"},
 			version:          testVersion,
 			expectedExitCode: 1,
-			expectedStderr:   "unknown flag or argument: extra",
+			expectedStderr:   "unexpected argument at position 1",
+			forbiddenStderr:  "extra",
+		},
+		{
+			name:             "help text mentions the equals form",
+			args:             []string{testProgramName, "--help"},
+			version:          testVersion,
+			expectedExitCode: 0,
+			expectedOutput:   "--flag=value",
 		},
 		{
 			name:             "uri",
 			args:             []string{testProgramName, "--uri", "bolt://localhost:7687"},
+			version:          testVersion,
+			expectedExitCode: -1,
+		},
+		{
+			name:             "uri using the equals form",
+			args:             []string{testProgramName, "--uri=bolt://localhost:7687"},
 			version:          testVersion,
 			expectedExitCode: -1,
 		},
@@ -154,6 +187,60 @@ func TestHandleArgs(t *testing.T) {
 			args:             []string{testProgramName, "--password", "password"},
 			version:          testVersion,
 			expectedExitCode: -1,
+		},
+		{
+			name:             "password value beginning with a dash is not revealed in the error",
+			args:             []string{testProgramName, "--password", "-fake-pass"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "--password requires a value",
+			forbiddenStderr:  "-fake-pass",
+		},
+		{
+			name:             "password followed by another flag remains an error",
+			args:             []string{testProgramName, "--password", "--database"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "--password requires a value",
+		},
+		{
+			name:             "password beginning with a dash using the equals form",
+			args:             []string{testProgramName, "--password=-fake-pass"},
+			version:          testVersion,
+			expectedExitCode: -1,
+			forbiddenStderr:  "-fake-pass",
+		},
+		{
+			name:             "rest of an unquoted password is not echoed",
+			args:             []string{testProgramName, "--password", "fake", "tail"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "unexpected argument at position 3",
+			forbiddenStderr:  "tail",
+		},
+		{
+			name:             "rest of an unquoted password beginning with a dash is not echoed",
+			args:             []string{testProgramName, "--password", "fake", "-tail"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "unexpected argument at position 3",
+			forbiddenStderr:  "-tail",
+		},
+		{
+			name:             "rest of an unquoted password in the equals form is not echoed",
+			args:             []string{testProgramName, "--password=fake", "-tail=x"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "unexpected argument at position 2",
+			forbiddenStderr:  "-tail",
+		},
+		{
+			name:             "rest of an unquoted uri is not echoed",
+			args:             []string{testProgramName, "--uri", "bolt://fake", "-tail"},
+			version:          testVersion,
+			expectedExitCode: 1,
+			expectedStderr:   "unexpected argument at position 3",
+			forbiddenStderr:  "-tail",
 		},
 		{
 			name:             "database",
@@ -299,6 +386,9 @@ func TestHandleArgs(t *testing.T) {
 			}
 			if tt.expectedStderr != "" && !strings.Contains(stderr, tt.expectedStderr) {
 				t.Errorf("stderr: got %q, want to contain %q", stderr, tt.expectedStderr)
+			}
+			if tt.forbiddenStderr != "" && strings.Contains(stderr, tt.forbiddenStderr) {
+				t.Errorf("stderr: got %q, must not contain %q", stderr, tt.forbiddenStderr)
 			}
 			if tt.expectedOutput != "" && !strings.Contains(stdout, tt.expectedOutput) {
 				t.Errorf("stdout: got %q, want to contain %q", stdout, tt.expectedOutput)
