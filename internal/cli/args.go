@@ -42,6 +42,8 @@ Options:
   --http-allow-unauthenticated-ping <BOOLEAN> Allow unauthenticated ping (overrides NEO4J_MCP_HTTP_ALLOW_UNAUTHENTICATED_PING)
   --request-timeout <DURATION>       Maximum duration for a single MCP request, up to 30m. Also caps the per-request X-Neo4j-MCP-Request-Timeout header in HTTP mode (overrides environment variable NEO4J_MCP_REQUEST_TIMEOUT)
 
+Options that take a value also accept the --flag=value form. Use it for a value that begins with '-'.
+
 Required Environment Variables (STDIO mode):
   NEO4J_MCP_URI       Neo4j database URI
   NEO4J_MCP_USERNAME  Database username
@@ -190,19 +192,27 @@ func HandleArgs(version string) {
 	flags := make(map[string]bool)
 	var err error
 	i := 1 // we start from 1 because os.Args[0] is the program name ("neo4j-mcp") - not a flag
+	// position of the argument following the last password or URI value
+	afterSecretValue := 0
 
 	for i < len(os.Args) {
 		arg := os.Args[i]
 
 		// Allow configuration flags to be parsed by the flag package.
-		// Both the "--flag value" and "--flag=value" forms are accepted; the
-		// flag package only supports values beginning with "-" in the
-		// "--flag=value" form.
+		// Both the "--flag value" and "--flag=value" forms are accepted. A value
+		// beginning with "-" needs the "--flag=value" form, because the check
+		// below reads a separate argument beginning with "-" as the next flag.
 		flagName := arg
 		if eq := strings.Index(arg, "="); eq >= 0 {
 			flagName = arg[:eq]
 		}
 		if slices.Contains(argsSlice, flagName) {
+			if flagName == "--password" || flagName == "--uri" {
+				afterSecretValue = i + 1
+				if flagName == arg {
+					afterSecretValue++
+				}
+			}
 			if flagName != arg {
 				// "--flag=value" form: the value is part of this argument, skip it
 				i++
@@ -238,15 +248,14 @@ func HandleArgs(version string) {
 				// Stop processing our flags, let flag package handle the rest
 				i = len(os.Args)
 			} else {
-				// Report at most the flag name: a "--flag=value" argument may
-				// carry a secret, so the value must not reach the message
-				displayArg := arg
-				if strings.HasPrefix(arg, "-") {
-					if eq := strings.Index(arg, "="); eq >= 0 {
-						displayArg = arg[:eq]
-					}
+				// A bare word, or whatever follows a password or URI value, may be
+				// the rest of an unquoted value, so none of its text is reported
+				if !strings.HasPrefix(arg, "-") || i == afterSecretValue {
+					err = fmt.Errorf("unexpected argument at position %d (quote values that contain spaces)", i)
+				} else {
+					name, _, _ := strings.Cut(arg, "=")
+					err = fmt.Errorf("unknown flag or argument: %s", name)
 				}
-				err = fmt.Errorf("unknown flag or argument: %s", displayArg)
 				i++
 			}
 		}
