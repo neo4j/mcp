@@ -17,6 +17,10 @@ import (
 
 const appName string = "MCP4NEO4J"
 
+// terminateTransactionsOperator is the EXPLAIN plan operator Neo4j emits for
+// TERMINATE TRANSACTIONS, including the combined SHOW TRANSACTIONS ... TERMINATE TRANSACTIONS form.
+const terminateTransactionsOperator = "TerminateTransactions"
+
 // Neo4jService is the concrete implementation of DatabaseService
 type Neo4jService struct {
 	driver          neo4j.Driver
@@ -210,4 +214,54 @@ func (s *Neo4jService) Neo4jRecordsToJSON(records []*neo4j.Record) (string, erro
 	}
 
 	return string(formattedResponse), nil
+}
+
+// ContainsTerminateTransactions reports whether the EXPLAIN plan of the query contains a TerminateTransactions operator.
+func (s *Neo4jService) ContainsTerminateTransactions(ctx context.Context, cypher string, params map[string]any) (bool, error) {
+	explainedQuery := strings.Join([]string{"EXPLAIN", cypher}, " ")
+
+	driver, err := s.getDriver(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	queryOptions, err := s.buildQueryOptions(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	res, err := neo4j.ExecuteQuery(ctx, driver, explainedQuery, params, neo4j.EagerResultTransformer, queryOptions...)
+	if err != nil {
+		wrappedErr := fmt.Errorf("error during ContainsTerminateTransactions: %w", err)
+		slog.Error("Error during ContainsTerminateTransactions", ErrorLogAttrs(wrappedErr)...)
+		return false, s.redactConnectivityError(wrappedErr)
+	}
+
+	if res.Summary == nil || res.Summary.Plan() == nil {
+		err := fmt.Errorf("error during ContainsTerminateTransactions: no plan returned for explained query")
+		slog.Error("Error during ContainsTerminateTransactions", "error", err)
+		return false, err
+	}
+
+	return planContainsOperator(res.Summary.Plan(), terminateTransactionsOperator), nil
+}
+
+// planContainsOperator reports whether any operator in the plan tree is named operatorName.
+func planContainsOperator(plan neo4j.Plan, operatorName string) bool {
+	if plan == nil {
+		return false
+	}
+
+	name, _, _ := strings.Cut(plan.Operator(), "@")
+	if strings.EqualFold(name, operatorName) {
+		return true
+	}
+
+	for _, child := range plan.Children() {
+		if planContainsOperator(child, operatorName) {
+			return true
+		}
+	}
+
+	return false
 }

@@ -49,6 +49,20 @@ func handleReadCypher(ctx context.Context, args ReadCypherInput, deps *tools.Too
 		return tools.NewToolErrorResult(errMessage), nil, nil
 	}
 
+	// Neo4j classifies TERMINATE TRANSACTIONS as a read query ('r'), so the query type check above lets it through.
+	// It aborts other clients' transactions, so reject it based on the query plan.
+	terminatesTransactions, err := deps.DBService.ContainsTerminateTransactions(ctx, Query, Params)
+	if err != nil {
+		slog.Error("error inspecting cypher query plan", database.ErrorLogAttrs(err)...)
+		return tools.NewToolErrorResult(err.Error()), nil, nil
+	}
+
+	if terminatesTransactions {
+		errMessage := "read-cypher cannot run TERMINATE TRANSACTIONS because it aborts other clients' transactions. Use write-cypher if you need to terminate a transaction."
+		slog.Error("rejected TERMINATE TRANSACTIONS query")
+		return tools.NewToolErrorResult(errMessage), nil, nil
+	}
+
 	// Execute the Cypher query using the database service (now confirmed read-only)
 	records, err := deps.DBService.ExecuteReadQuery(ctx, Query, Params)
 	if err != nil {

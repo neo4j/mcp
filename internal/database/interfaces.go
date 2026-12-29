@@ -25,6 +25,10 @@ type QueryExecutor interface {
 	// Limitation: custom procedures or functions that are incorrectly classified as read-only by Neo4j
 	// will pass this check. Correct query classification is the responsibility of the procedure/function maintainer.
 	GetQueryType(ctx context.Context, cypher string, params map[string]any) (neo4j.QueryType, error)
+
+	// ContainsTerminateTransactions prefixes the provided query with EXPLAIN and reports whether the plan contains a TerminateTransactions operator.
+	// Neo4j classifies these commands as read-only ('r'), so GetQueryType cannot detect them.
+	ContainsTerminateTransactions(ctx context.Context, cypher string, params map[string]any) (bool, error)
 }
 
 // RecordFormatter defines the interface for formatting Neo4j records
