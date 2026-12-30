@@ -362,7 +362,7 @@ func newToolRegisterMockDB(ctrl *gomock.Controller, gdsQueries int) *db.MockServ
 		{Keys: []string{"gdsVersion"}, Values: []any{string("2.22.0")}},
 	}, nil)
 	mockDB.EXPECT().ExecuteWriteQuery(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	mockDB.EXPECT().GetQueryType(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	mockDB.EXPECT().ClassifyQuery(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).Times(0)
 	return mockDB
 }

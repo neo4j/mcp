@@ -164,40 +164,6 @@ func (s *Neo4jService) ExecuteWriteQuery(ctx context.Context, cypher string, par
 	return res.Records, nil
 }
 
-// GetQueryType prefixes the provided query with EXPLAIN and returns the query type (e.g. 'r' for read, 'w' for write).
-// This allows read-only tools to determine if a query modifies database data.
-// Limitation: custom procedures or functions that are incorrectly classified as read-only by Neo4j
-// will pass this check. Correct query classification is the responsibility of the procedure/function maintainer.
-func (s *Neo4jService) GetQueryType(ctx context.Context, cypher string, params map[string]any) (neo4j.QueryType, error) {
-	explainedQuery := strings.Join([]string{"EXPLAIN", cypher}, " ")
-
-	driver, err := s.getDriver(ctx)
-	if err != nil {
-		return neo4j.QueryTypeUnknown, err
-	}
-
-	queryOptions, err := s.buildQueryOptions(ctx)
-	if err != nil {
-		return neo4j.QueryTypeUnknown, err
-	}
-
-	res, err := neo4j.ExecuteQuery(ctx, driver, explainedQuery, params, neo4j.EagerResultTransformer, queryOptions...)
-	if err != nil {
-		wrappedErr := fmt.Errorf("error during GetQueryType: %w", err)
-		slog.Error("Error during GetQueryType", ErrorLogAttrs(wrappedErr)...)
-		return neo4j.QueryTypeUnknown, s.redactConnectivityError(wrappedErr)
-	}
-
-	if res.Summary == nil {
-		err := fmt.Errorf("error during GetQueryType: no summary returned for explained query")
-		slog.Error("Error during GetQueryType", "error", err)
-		return neo4j.QueryTypeUnknown, err
-	}
-
-	return res.Summary.QueryType(), nil
-
-}
-
 // Neo4jRecordsToJSON converts Neo4j records to JSON string
 func (s *Neo4jService) Neo4jRecordsToJSON(records []*neo4j.Record) (string, error) {
 	results := make([]map[string]any, 0)
@@ -216,34 +182,57 @@ func (s *Neo4jService) Neo4jRecordsToJSON(records []*neo4j.Record) (string, erro
 	return string(formattedResponse), nil
 }
 
-// ContainsTerminateTransactions reports whether the EXPLAIN plan of the query contains a TerminateTransactions operator.
-func (s *Neo4jService) ContainsTerminateTransactions(ctx context.Context, cypher string, params map[string]any) (bool, error) {
+// ClassifyQuery prefixes the provided query with EXPLAIN and returns the query type (e.g. 'r' for read, 'w' for write)
+// and whether the plan contains a TerminateTransactions operator.
+// Limitation: custom procedures or functions that are incorrectly classified as read-only by Neo4j
+// will pass this check. Correct query classification is the responsibility of the procedure/function maintainer.
+func (s *Neo4jService) ClassifyQuery(ctx context.Context, cypher string, params map[string]any) (QueryClassification, error) {
+	summary, err := s.explain(ctx, cypher, params)
+	if err != nil {
+		return QueryClassification{Type: neo4j.QueryTypeUnknown}, err
+	}
+
+	plan := summary.Plan()
+	if plan == nil {
+		err := fmt.Errorf("error during EXPLAIN: no plan returned for explained query")
+		slog.Error("Error during EXPLAIN", "error", err)
+		return QueryClassification{Type: neo4j.QueryTypeUnknown}, err
+	}
+
+	return QueryClassification{
+		Type:                   summary.QueryType(),
+		TerminatesTransactions: planContainsOperator(plan, terminateTransactionsOperator),
+	}, nil
+}
+
+// explain prefixes the provided query with EXPLAIN and returns the result summary (query type and plan).
+func (s *Neo4jService) explain(ctx context.Context, cypher string, params map[string]any) (neo4j.ResultSummary, error) {
 	explainedQuery := strings.Join([]string{"EXPLAIN", cypher}, " ")
 
 	driver, err := s.getDriver(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 
 	queryOptions, err := s.buildQueryOptions(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 
 	res, err := neo4j.ExecuteQuery(ctx, driver, explainedQuery, params, neo4j.EagerResultTransformer, queryOptions...)
 	if err != nil {
-		wrappedErr := fmt.Errorf("error during ContainsTerminateTransactions: %w", err)
-		slog.Error("Error during ContainsTerminateTransactions", ErrorLogAttrs(wrappedErr)...)
-		return false, s.redactConnectivityError(wrappedErr)
+		wrappedErr := fmt.Errorf("error during EXPLAIN: %w", err)
+		slog.Error("Error during EXPLAIN", ErrorLogAttrs(wrappedErr)...)
+		return nil, s.redactConnectivityError(wrappedErr)
 	}
 
-	if res.Summary == nil || res.Summary.Plan() == nil {
-		err := fmt.Errorf("error during ContainsTerminateTransactions: no plan returned for explained query")
-		slog.Error("Error during ContainsTerminateTransactions", "error", err)
-		return false, err
+	if res.Summary == nil {
+		err := fmt.Errorf("error during EXPLAIN: no summary returned for explained query")
+		slog.Error("Error during EXPLAIN", "error", err)
+		return nil, err
 	}
 
-	return planContainsOperator(res.Summary.Plan(), terminateTransactionsOperator), nil
+	return res.Summary, nil
 }
 
 // planContainsOperator reports whether any operator in the plan tree is named operatorName.

@@ -36,28 +36,22 @@ func handleReadCypher(ctx context.Context, args ReadCypherInput, deps *tools.Too
 		return tools.NewToolErrorResult(errMessage), nil, nil
 	}
 
-	// Get queryType by pre-appending "EXPLAIN" to identify if the query is of type "r", if not raise a ToolResultError
-	queryType, err := deps.DBService.GetQueryType(ctx, Query, Params)
+	// Classify the query with a single EXPLAIN: the query type must be "r", and the plan must not terminate transactions.
+	classification, err := deps.DBService.ClassifyQuery(ctx, Query, Params)
 	if err != nil {
 		slog.Error("error classifying cypher query", database.ErrorLogAttrs(err)...)
 		return tools.NewToolErrorResult(err.Error()), nil, nil
 	}
 
-	if queryType != neo4j.QueryTypeReadOnly { // only queryType == "r" are allowed in read-cypher
+	if classification.Type != neo4j.QueryTypeReadOnly { // only queryType == "r" are allowed in read-cypher
 		errMessage := "read-cypher can only run read-only Cypher statements. For write operations (CREATE, MERGE, DELETE, SET, etc...), schema/admin commands, or PROFILE queries, use write-cypher instead."
-		slog.Error("rejected non-read query", "type", queryType)
+		slog.Error("rejected non-read query", "type", classification.Type)
 		return tools.NewToolErrorResult(errMessage), nil, nil
 	}
 
-	// Neo4j classifies TERMINATE TRANSACTIONS as a read query ('r'), so the query type check above lets it through.
+	// Neo4j classifies TERMINATE TRANSACTIONS as a read query ('r'), so the type check above lets it through.
 	// It aborts other clients' transactions, so reject it based on the query plan.
-	terminatesTransactions, err := deps.DBService.ContainsTerminateTransactions(ctx, Query, Params)
-	if err != nil {
-		slog.Error("error inspecting cypher query plan", database.ErrorLogAttrs(err)...)
-		return tools.NewToolErrorResult(err.Error()), nil, nil
-	}
-
-	if terminatesTransactions {
+	if classification.TerminatesTransactions {
 		errMessage := "read-cypher cannot run TERMINATE TRANSACTIONS because it aborts other clients' transactions. Use write-cypher if you need to terminate a transaction."
 		slog.Error("rejected TERMINATE TRANSACTIONS query")
 		return tools.NewToolErrorResult(errMessage), nil, nil

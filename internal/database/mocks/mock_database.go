@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	database "github.com/neo4j/mcp/internal/database"
 	neo4j "github.com/neo4j/neo4j-go-driver/v6/neo4j"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -41,19 +42,19 @@ func (m *MockService) EXPECT() *MockServiceMockRecorder {
 	return m.recorder
 }
 
-// ContainsTerminateTransactions mocks base method.
-func (m *MockService) ContainsTerminateTransactions(ctx context.Context, cypher string, params map[string]any) (bool, error) {
+// ClassifyQuery mocks base method.
+func (m *MockService) ClassifyQuery(ctx context.Context, cypher string, params map[string]any) (database.QueryClassification, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ContainsTerminateTransactions", ctx, cypher, params)
-	ret0, _ := ret[0].(bool)
+	ret := m.ctrl.Call(m, "ClassifyQuery", ctx, cypher, params)
+	ret0, _ := ret[0].(database.QueryClassification)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ContainsTerminateTransactions indicates an expected call of ContainsTerminateTransactions.
-func (mr *MockServiceMockRecorder) ContainsTerminateTransactions(ctx, cypher, params any) *gomock.Call {
+// ClassifyQuery indicates an expected call of ClassifyQuery.
+func (mr *MockServiceMockRecorder) ClassifyQuery(ctx, cypher, params any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ContainsTerminateTransactions", reflect.TypeOf((*MockService)(nil).ContainsTerminateTransactions), ctx, cypher, params)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClassifyQuery", reflect.TypeOf((*MockService)(nil).ClassifyQuery), ctx, cypher, params)
 }
 
 // ExecuteReadQuery mocks base method.
@@ -84,21 +85,6 @@ func (m *MockService) ExecuteWriteQuery(ctx context.Context, cypher string, para
 func (mr *MockServiceMockRecorder) ExecuteWriteQuery(ctx, cypher, params any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExecuteWriteQuery", reflect.TypeOf((*MockService)(nil).ExecuteWriteQuery), ctx, cypher, params)
-}
-
-// GetQueryType mocks base method.
-func (m *MockService) GetQueryType(ctx context.Context, cypher string, params map[string]any) (neo4j.QueryType, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetQueryType", ctx, cypher, params)
-	ret0, _ := ret[0].(neo4j.QueryType)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetQueryType indicates an expected call of GetQueryType.
-func (mr *MockServiceMockRecorder) GetQueryType(ctx, cypher, params any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetQueryType", reflect.TypeOf((*MockService)(nil).GetQueryType), ctx, cypher, params)
 }
 
 // Neo4jRecordsToJSON mocks base method.

@@ -11,6 +11,14 @@ import (
 	"github.com/neo4j/neo4j-go-driver/v6/neo4j"
 )
 
+// QueryClassification is the result of classifying a query from its EXPLAIN output.
+type QueryClassification struct {
+	// Type is the Neo4j query type (e.g. 'r' for read, 'w' for write).
+	Type neo4j.QueryType
+	// TerminatesTransactions is true if the plan contains a TerminateTransactions operator.
+	TerminatesTransactions bool
+}
+
 // QueryExecutor defines the interface for executing Neo4j queries
 type QueryExecutor interface {
 	// ExecuteReadQuery executes a read-only Cypher query and returns raw records
@@ -20,15 +28,11 @@ type QueryExecutor interface {
 	// ExecuteWriteQuery executes a write-only Cypher query and returns raw records
 	ExecuteWriteQuery(ctx context.Context, cypher string, params map[string]any) ([]*neo4j.Record, error)
 
-	// GetQueryType prefixes the provided query with EXPLAIN and returns the query type (e.g. 'r' for read, 'w' for write).
-	// This allows read-only tools to determine if a query modifies database data.
+	// ClassifyQuery prefixes the provided query with EXPLAIN and returns the query type (e.g. 'r' for read, 'w' for write)
+	// and whether the plan contains a TerminateTransactions operator.
 	// Limitation: custom procedures or functions that are incorrectly classified as read-only by Neo4j
 	// will pass this check. Correct query classification is the responsibility of the procedure/function maintainer.
-	GetQueryType(ctx context.Context, cypher string, params map[string]any) (neo4j.QueryType, error)
-
-	// ContainsTerminateTransactions prefixes the provided query with EXPLAIN and reports whether the plan contains a TerminateTransactions operator.
-	// Neo4j classifies these commands as read-only ('r'), so GetQueryType cannot detect them.
-	ContainsTerminateTransactions(ctx context.Context, cypher string, params map[string]any) (bool, error)
+	ClassifyQuery(ctx context.Context, cypher string, params map[string]any) (QueryClassification, error)
 }
 
 // RecordFormatter defines the interface for formatting Neo4j records

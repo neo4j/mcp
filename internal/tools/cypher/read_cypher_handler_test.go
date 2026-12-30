@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	analytics "github.com/neo4j/mcp/internal/analytics/mocks"
+	"github.com/neo4j/mcp/internal/database"
 	db "github.com/neo4j/mcp/internal/database/mocks"
 	"github.com/neo4j/mcp/internal/tools"
 	"github.com/neo4j/mcp/internal/tools/cypher"
@@ -31,11 +32,8 @@ func TestReadCypherHandler(t *testing.T) {
 			ExecuteReadQuery(gomock.Any(), "MATCH (n:Person {name: $name}) RETURN n", map[string]any{"name": "Alice"}).
 			Return([]*neo4j.Record{}, nil)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), "MATCH (n:Person {name: $name}) RETURN n", map[string]any{"name": "Alice"}).
-			Return(neo4j.QueryTypeReadOnly, nil)
-		mockDB.EXPECT().
-			ContainsTerminateTransactions(gomock.Any(), "MATCH (n:Person {name: $name}) RETURN n", map[string]any{"name": "Alice"}).
-			Return(false, nil)
+			ClassifyQuery(gomock.Any(), "MATCH (n:Person {name: $name}) RETURN n", map[string]any{"name": "Alice"}).
+			Return(database.QueryClassification{Type: neo4j.QueryTypeReadOnly}, nil)
 		mockDB.EXPECT().
 			Neo4jRecordsToJSON(gomock.Any()).
 			Return(`[{"n": {"name": "Alice"}}]`, nil)
@@ -64,11 +62,8 @@ func TestReadCypherHandler(t *testing.T) {
 	t.Run("successful cypher execution without parameters", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), "MATCH (n) RETURN count(n)", gomock.Nil()).
-			Return(neo4j.QueryTypeReadOnly, nil)
-		mockDB.EXPECT().
-			ContainsTerminateTransactions(gomock.Any(), "MATCH (n) RETURN count(n)", gomock.Nil()).
-			Return(false, nil)
+			ClassifyQuery(gomock.Any(), "MATCH (n) RETURN count(n)", gomock.Nil()).
+			Return(database.QueryClassification{Type: neo4j.QueryTypeReadOnly}, nil)
 		mockDB.EXPECT().
 			ExecuteReadQuery(gomock.Any(), "MATCH (n) RETURN count(n)", gomock.Nil()).
 			Return([]*neo4j.Record{}, nil)
@@ -187,11 +182,8 @@ func TestReadCypherHandler(t *testing.T) {
 	t.Run("database query execution failure", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), "INVALID CYPHER", gomock.Nil()).
-			Return(neo4j.QueryTypeReadOnly, nil)
-		mockDB.EXPECT().
-			ContainsTerminateTransactions(gomock.Any(), "INVALID CYPHER", gomock.Nil()).
-			Return(false, nil)
+			ClassifyQuery(gomock.Any(), "INVALID CYPHER", gomock.Nil()).
+			Return(database.QueryClassification{Type: neo4j.QueryTypeReadOnly}, nil)
 		mockDB.EXPECT().
 			ExecuteReadQuery(gomock.Any(), "INVALID CYPHER", gomock.Nil()).
 			Return(nil, errors.New("syntax error"))
@@ -219,11 +211,8 @@ func TestReadCypherHandler(t *testing.T) {
 	t.Run("JSON formatting failure", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
-			Return(neo4j.QueryTypeReadOnly, nil)
-		mockDB.EXPECT().
-			ContainsTerminateTransactions(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
-			Return(false, nil)
+			ClassifyQuery(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
+			Return(database.QueryClassification{Type: neo4j.QueryTypeReadOnly}, nil)
 		mockDB.EXPECT().
 			ExecuteReadQuery(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
 			Return([]*neo4j.Record{}, nil)
@@ -254,8 +243,8 @@ func TestReadCypherHandler(t *testing.T) {
 	t.Run("non-read query type returns error", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), "CREATE (n:Test)", gomock.Nil()).
-			Return(neo4j.QueryTypeWriteOnly, nil)
+			ClassifyQuery(gomock.Any(), "CREATE (n:Test)", gomock.Nil()).
+			Return(database.QueryClassification{Type: neo4j.QueryTypeWriteOnly}, nil)
 
 		deps := &tools.ToolDependencies{
 			DBService:        mockDB,
@@ -279,8 +268,8 @@ func TestReadCypherHandler(t *testing.T) {
 	t.Run("explain query failure", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
-			Return(neo4j.QueryTypeUnknown, errors.New("driver error"))
+			ClassifyQuery(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
+			Return(database.QueryClassification{Type: neo4j.QueryTypeUnknown}, errors.New("driver error"))
 
 		deps := &tools.ToolDependencies{
 			DBService:        mockDB,
@@ -305,11 +294,8 @@ func TestReadCypherHandler(t *testing.T) {
 		const query = "SHOW TRANSACTIONS YIELD transactionId TERMINATE TRANSACTIONS transactionId YIELD message RETURN message"
 		mockDB := db.NewMockService(ctrl)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), query, gomock.Nil()).
-			Return(neo4j.QueryTypeReadOnly, nil)
-		mockDB.EXPECT().
-			ContainsTerminateTransactions(gomock.Any(), query, gomock.Nil()).
-			Return(true, nil)
+			ClassifyQuery(gomock.Any(), query, gomock.Nil()).
+			Return(database.QueryClassification{Type: neo4j.QueryTypeReadOnly, TerminatesTransactions: true}, nil)
 		// ExecuteReadQuery must never be reached: no expectation set, so gomock fails the test if it is called.
 
 		deps := &tools.ToolDependencies{
@@ -331,11 +317,8 @@ func TestReadCypherHandler(t *testing.T) {
 	t.Run("plan inspection failure returns error and does not execute the query", func(t *testing.T) {
 		mockDB := db.NewMockService(ctrl)
 		mockDB.EXPECT().
-			GetQueryType(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
-			Return(neo4j.QueryTypeReadOnly, nil)
-		mockDB.EXPECT().
-			ContainsTerminateTransactions(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
-			Return(false, errors.New("no plan returned"))
+			ClassifyQuery(gomock.Any(), "MATCH (n) RETURN n", gomock.Nil()).
+			Return(database.QueryClassification{}, errors.New("no plan returned"))
 		// ExecuteReadQuery must never be reached (fail closed).
 
 		deps := &tools.ToolDependencies{
@@ -373,8 +356,7 @@ func TestReadCypherHandler_OmitEmbeddings(t *testing.T) {
 			records := []*neo4j.Record{{Keys: []string{"e"}, Values: []any{embedding}}}
 
 			mockDB := db.NewMockService(ctrl)
-			mockDB.EXPECT().GetQueryType(gomock.Any(), query, gomock.Nil()).Return(neo4j.QueryTypeReadOnly, nil)
-			mockDB.EXPECT().ContainsTerminateTransactions(gomock.Any(), query, gomock.Nil()).Return(false, nil)
+			mockDB.EXPECT().ClassifyQuery(gomock.Any(), query, gomock.Nil()).Return(database.QueryClassification{Type: neo4j.QueryTypeReadOnly}, nil)
 			mockDB.EXPECT().ExecuteReadQuery(gomock.Any(), query, gomock.Nil()).Return(records, nil)
 			var formatted []*neo4j.Record
 			mockDB.EXPECT().Neo4jRecordsToJSON(gomock.Any()).DoAndReturn(func(r []*neo4j.Record) (string, error) {
