@@ -95,6 +95,16 @@ func TestReadCypher(t *testing.T) {
 
 		var records []map[string]any
 		tc.ParseJSONResponse(res, &records)
+
+		// SHOW TRANSACTIONS always lists its own transaction, so exactly one row is expected with LIMIT 1.
+		if len(records) != 1 {
+			t.Fatalf("expected 1 record, got %d", len(records))
+		}
+
+		transactionID, ok := records[0]["transactionId"].(string)
+		if !ok || transactionID == "" {
+			t.Fatalf("expected transactionId to be a non-empty string, got %v (%T)", records[0]["transactionId"], records[0]["transactionId"])
+		}
 	})
 
 	t.Run("read-cypher with omitEmbeddings should replace stored embeddings and keep other long lists", func(t *testing.T) {
