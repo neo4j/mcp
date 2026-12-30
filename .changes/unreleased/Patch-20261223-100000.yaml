@@ -1,0 +1,3 @@
+kind: Patch
+body: '`read-cypher` now rejects `TERMINATE TRANSACTIONS` (including `SHOW TRANSACTIONS ... TERMINATE TRANSACTIONS`). Neo4j classifies it as a read query, so in read-only mode it could abort other clients'' transactions. Use `write-cypher` to terminate transactions.'
+time: 2026-12-23T10:00:00+00:00

@@ -62,6 +62,51 @@ func TestReadCypher(t *testing.T) {
 		}
 	})
 
+	t.Run("read-cypher should reject TERMINATE TRANSACTIONS even though Neo4j classifies it as a read query", func(t *testing.T) {
+		// Both queries target ids/tags that do not exist, so they are harmless even if the check regressed
+		// (the container is shared with parallel tests).
+		queries := map[string]string{
+			"plain": "TERMINATE TRANSACTIONS 'neo4j-transaction-0' YIELD transactionId, message RETURN transactionId, message",
+			"combined SHOW ... TERMINATE": "SHOW TRANSACTIONS YIELD transactionId AS id, metaData WHERE metaData.app = 'no-such-app' " +
+				"TERMINATE TRANSACTIONS id YIELD transactionId, message RETURN transactionId, message",
+		}
+
+		for name, query := range queries {
+			t.Run(name, func(t *testing.T) {
+				tc := helpers.NewTestContext(t, dbs.GetDriver())
+
+				read := cypher.ReadCypherHandler(tc.Deps)
+				textError := helpers.GetToolError(tc, read, cypher.ReadCypherInput{Query: query})
+
+				if !strings.Contains(textError, "read-cypher cannot run TERMINATE TRANSACTIONS") {
+					t.Fatalf("read-cypher did not reject TERMINATE TRANSACTIONS, got: %q", textError)
+				}
+			})
+		}
+	})
+
+	t.Run("read-cypher should still allow listing transactions", func(t *testing.T) {
+		tc := helpers.NewTestContext(t, dbs.GetDriver())
+
+		read := cypher.ReadCypherHandler(tc.Deps)
+		res := helpers.CallTool(tc, read, cypher.ReadCypherInput{
+			Query: "SHOW TRANSACTIONS YIELD transactionId RETURN transactionId LIMIT 1",
+		})
+
+		var records []map[string]any
+		tc.ParseJSONResponse(res, &records)
+
+		// SHOW TRANSACTIONS always lists its own transaction, so exactly one row is expected with LIMIT 1.
+		if len(records) != 1 {
+			t.Fatalf("expected 1 record, got %d", len(records))
+		}
+
+		transactionID, ok := records[0]["transactionId"].(string)
+		if !ok || transactionID == "" {
+			t.Fatalf("expected transactionId to be a non-empty string, got %v (%T)", records[0]["transactionId"], records[0]["transactionId"])
+		}
+	})
+
 	t.Run("read-cypher with omitEmbeddings should replace stored embeddings and keep other long lists", func(t *testing.T) {
 		tc := helpers.NewTestContext(t, dbs.GetDriver())
 
