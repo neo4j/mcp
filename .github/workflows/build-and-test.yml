@@ -41,7 +41,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
       - run: go install go.uber.org/mock/mockgen@latest
 
       - name: Download dependencies
@@ -57,7 +57,7 @@ jobs:
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.15.0 # renovate: golangci-lint
+          version: v2.16.0 # renovate: golangci-lint
           args: --timeout=1m
 
       - name: Run unit tests
@@ -74,7 +74,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Download dependencies
         run: go mod download
@@ -106,7 +106,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Download dependencies
         run: go mod download
@@ -133,7 +133,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Download dependencies
         run: go mod download
@@ -165,7 +165,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Download dependencies
         run: go mod download
